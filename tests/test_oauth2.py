@@ -17,6 +17,7 @@ from oauth2_provider.models import get_access_token_model, get_application_model
 from oauth2_provider.views import TokenView
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -47,6 +48,10 @@ class GraphQLView(DRFAuthenticatedGraphQLView):
     permission_classes = (IsAuthenticatedSession | TokenHasReadScope, CanViewGroups)
 
 
+class ForbiddenUserBearerAuthentication(UserBearerAuthentication):
+    invalid_user_exception = PermissionDenied
+
+
 @api_view(["GET", "POST"])
 @authentication_classes(AUTHENTICATION_CLASSES)
 @permission_classes((IsAuthenticatedSession | TokenHasReadWriteScope, CanViewGroups))
@@ -65,7 +70,7 @@ urlpatterns = [
         DRFAuthenticatedGraphQLView.as_view(
             schema=schema,
             middleware=(),
-            authentication_classes=AUTHENTICATION_CLASSES,
+            authentication_classes=(ForbiddenUserBearerAuthentication, SessionAuthentication),
             permission_classes=(IsAuthenticatedSession | TokenHasReadScope, CanViewGroups),
         ),
     ),
@@ -194,6 +199,9 @@ def test_invalid_bearer_does_not_fall_back_to_valid_session(people: tuple[User, 
     for response in (session.get("/rest/"), graphql_query(session)):
         assert response.status_code == 401
         assert response["WWW-Authenticate"].startswith("Bearer ")
+
+    response = graphql_query(session, url="/scoped-graphql/")
+    assert response.status_code == (403 if case in {"userless", "inactive"} else 401)
 
 
 def test_default_graphql_view_requires_an_authenticated_user(people: tuple[User, User]) -> None:

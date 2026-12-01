@@ -90,6 +90,7 @@ class AppGraphQLView(DRFAuthenticatedGraphQLView):
 `UserBearerAuthentication` は `SessionAuthentication` より先に指定します。
 `Authorization: Bearer` が指定されたリクエストのトークンは Django OAuth Toolkit が検証します。
 トークンが無効、期限切れ、または有効なユーザーに関連付いていない場合は HTTP 401 を返します。
+有効なトークンにユーザーがいない場合や、そのユーザーが無効な場合に HTTP 403 を返す API では、サブクラスの `invalid_user_exception` に DRF の `PermissionDenied` を指定できます。
 `TokenHasReadScope` は GET と POST の両方に Django OAuth Toolkit の `READ_SCOPE` を要求します。
 REST で HTTP メソッドに応じて read/write を判定する場合は、`IsAuthenticatedSession | TokenHasReadWriteScope` を使用します。
 

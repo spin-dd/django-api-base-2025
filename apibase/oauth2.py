@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from oauth2_provider.contrib.rest_framework import OAuth2Authentication, TokenHasScope
 from oauth2_provider.settings import oauth2_settings
 from rest_framework.authentication import SessionAuthentication, get_authorization_header
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import APIException, AuthenticationFailed
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 
@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 
 class UserBearerAuthentication(OAuth2Authentication):
     """Authenticate an active token user and reject invalid Bearer headers before session auth."""
+
+    invalid_user_exception: type[APIException] = AuthenticationFailed
 
     def authenticate(self, request: Request) -> tuple[Any, Any] | None:
         authorization = get_authorization_header(request).split()
@@ -32,7 +34,7 @@ class UserBearerAuthentication(OAuth2Authentication):
         _, token = authenticated
         user = token.user
         if user is None or not user.is_active:
-            raise AuthenticationFailed()
+            raise self.invalid_user_exception()
         return user, token
 
 
