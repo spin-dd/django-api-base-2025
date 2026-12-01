@@ -13,7 +13,10 @@ graphene-django converter auto-registration in ``apibase/__init__.py`` still
 runs against configured settings.
 """
 
+from django.core.management.utils import get_random_secret_key
+
 DEBUG = True
+SECRET_KEY = get_random_secret_key()
 
 DATABASES = {
     "default": {
@@ -25,8 +28,22 @@ DATABASES = {
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",
+    "django.contrib.sessions",
+    "oauth2_provider",
     "tests",
 ]
+
+MIDDLEWARE = [
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+]
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "apibase.oauth2.UserBearerAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
