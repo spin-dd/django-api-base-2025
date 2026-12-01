@@ -63,6 +63,38 @@ urlpatterns = [
 ]
 ```
 
+## DRF の認証と権限
+
+`apibase.views.DRFAuthenticatedGraphQLView` は、GraphQL の実行前に DRF の認証と権限を適用します。
+`authentication_classes` の既定値は DRF の `DEFAULT_AUTHENTICATION_CLASSES`、`permission_classes` の既定値は `(IsAuthenticated,)` です。
+クラス属性または `as_view()` の引数で変更できます。
+GraphQL の resolver は `info.context.user` から認証済みのユーザーを取得します。
+
+セッションとユーザー付き OAuth2 Bearer を併用する場合は `apibase[oauth2]` をインストールし、Django OAuth Toolkit を設定します。
+以下は読み取り専用のスキーマで、アプリの `CanUseApp` と Bearer の read scope を併用する例です。
+
+```python
+from rest_framework.authentication import SessionAuthentication
+
+from apibase.oauth2 import IsAuthenticatedSession, TokenHasReadScope, UserBearerAuthentication
+from apibase.views import DRFAuthenticatedGraphQLView
+
+from .permissions import CanUseApp
+
+
+class AppGraphQLView(DRFAuthenticatedGraphQLView):
+    authentication_classes = (UserBearerAuthentication, SessionAuthentication)
+    permission_classes = (IsAuthenticatedSession | TokenHasReadScope, CanUseApp)
+```
+
+`UserBearerAuthentication` は `SessionAuthentication` より先に指定します。
+`Authorization: Bearer` が指定されたリクエストのトークンは Django OAuth Toolkit が検証します。
+トークンが無効、期限切れ、または有効なユーザーに関連付いていない場合は HTTP 401 を返します。
+`TokenHasReadScope` は GET と POST の両方に Django OAuth Toolkit の `READ_SCOPE` を要求します。
+REST で HTTP メソッドに応じて read/write を判定する場合は、`IsAuthenticatedSession | TokenHasReadWriteScope` を使用します。
+
+認証クラスの設定はユーザー付き Bearer を受け付けるビューに適用します。ユーザーなしのトークンを扱う連携 API は、その API の認証・権限クラスを指定します。本人のデータ取得や組織別の認可は、各アプリで resolver と Relay ノードの `get_queryset` に適用します。
+
 ## ミックスイン
 
 ### ModelTypeMixin
