@@ -326,6 +326,24 @@ class ProductFilter(BaseFilter):
         fields = {}
 ```
 
+## 並べ替え
+
+REST の並べ替えには、DRF の `OrderingFilter` の代わりに `apibase.filters.OrderingFilter` を使います。
+逆 FK・M2M・GenericRelation をたどる指定（`?ordering=groups` など）を無視し、一覧の件数とページの
+中身を一致させます。
+
+```python
+REST_FRAMEWORK = {
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "apibase.filters.OrderingFilter",
+    ],
+}
+```
+
+多値の関連の値で並べ替える方法は [OrderingFilter のリファレンス](../reference/filters.md#orderingfilter)
+を参照してください。
+
 ## カスタムフィルタの作成
 
 ```python

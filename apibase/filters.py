@@ -5,14 +5,18 @@ https://django-filter.readthedocs.io/en/stable/
 import operator
 import re
 from functools import cache, reduce
+from typing import Any
 
 from django import forms
-from django.db.models import IntegerField, Q
+from django.db.models import IntegerField, Q, QuerySet
 
 import django_filters
 import jaconv
+from rest_framework import filters as drf_filters
+from rest_framework.views import APIView
 
 from .fields import CharRangeField, ListCharField, ListIntegerField, MonthRangeField
+from .querysets import keeps_one_row_per_object
 
 
 class IntFilter(django_filters.NumberFilter):
@@ -380,3 +384,22 @@ class CharRangeFilter(django_filters.RangeFilter):
         q1 = value.stop and Q(**{f"{self.field_name}__lte": value.stop}) or Q()
 
         return self.get_method(self.distinct and qs.distinct() or qs)(q0 & q1)
+
+
+class OrderingFilter(drf_filters.OrderingFilter):
+    """DRF ``OrderingFilter`` that offers only terms keeping one row per object.
+
+    A term through a multi-valued relation, or one that does not resolve, is
+    treated like any other term outside ``ordering_fields``: it is ignored and
+    the view's default ``ordering`` applies. To sort by a multi-valued
+    relation, annotate an aggregate or ``Subquery`` and list its name.
+    """
+
+    def get_valid_fields(
+        self, queryset: QuerySet, view: APIView, context: dict[str, Any] | None = None
+    ) -> list[tuple[str, Any]]:
+        return [
+            item
+            for item in super().get_valid_fields(queryset, view, context or {})
+            if keeps_one_row_per_object(queryset, item[0])
+        ]
