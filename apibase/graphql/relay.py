@@ -47,7 +47,7 @@ class ModelQuery:
 
 
 def _require_scope(node: type[GrapheneDjangoObjectType]) -> None:
-    get_queryset = node.get_queryset.__func__
+    get_queryset = getattr(node.get_queryset, "__func__", node.get_queryset)
     unscoped = get_queryset is GrapheneDjangoObjectType.get_queryset.__func__ or (
         get_queryset is DjangoObjectType.get_queryset.__func__ and not getattr(node, "queryset_resolvers", None)
     )

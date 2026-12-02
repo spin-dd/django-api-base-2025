@@ -4,6 +4,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+import django_filters
 import graphene
 import pytest
 from graphql import GraphQLError
@@ -191,6 +192,37 @@ def test_stock_node_field_returns_null_for_a_malformed_primary_key():
         schema, "query ($id: ID!) { parent(id: $id) { name } }", id=to_global_id("ParentNode", "abc")
     )
     assert (data, errors) == ({"parent": None}, [])
+
+
+class ChildNameFilter(django_filters.FilterSet):
+    name = django_filters.CharFilter()
+
+    class Meta:
+        model = Child
+        fields = []
+
+
+class FilteredChildNode(NodeMixin, DjangoObjectType):
+    queryset_resolvers = [_every_row]
+
+    class Meta:
+        model = Child
+        interfaces = (graphene.relay.Node,)
+        fields = ("name",)
+        filterset_class = ChildNameFilter
+        skip_registry = True
+
+
+@pytest.mark.django_db
+def test_set_adds_pk_to_a_filterset_without_it():
+    parent = Parent.objects.create(name="alpha")
+    Child.objects.create(parent=parent, name="c")
+    target = Child.objects.create(parent=parent, name="c")
+    schema = _schema(ModelQuery(FilteredChildNode, name="child"))
+    data, errors = _execute(
+        schema, 'query ($pk: Int!) { child_set(pk: $pk, name: "c") { edges { node { name } } } }', pk=target.pk
+    )
+    assert (data, errors) == ({"child_set": {"edges": [{"node": {"name": "c"}}]}}, [])
 
 
 def test_registering_a_type_without_a_scope_is_rejected():
