@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from copy import deepcopy
 from logging import getLogger
 from pathlib import Path
@@ -31,6 +32,40 @@ def _row_request(request: Request, data: Any) -> Request:
     row_request = clone_request(request, request.method)
     row_request._full_data = data
     return row_request
+
+
+def _extend_batch_schema(
+    method: str, response_status: int
+) -> Callable[[Callable[..., Response]], Callable[..., Response]]:
+    def decorate(action: Callable[..., Response]) -> Callable[..., Response]:
+        action = extend_schema(methods=[method])(action)
+        action_kwargs = getattr(action, "kwargs", {})
+        schema_class = action_kwargs.get("schema")
+        if schema_class is None:
+            return action
+
+        class BatchSchema(schema_class):
+            def get_request_serializer(self) -> Any:
+                if self.method == method:
+                    return self.view.get_serializer(many=True, partial=method == "PATCH")
+                return super().get_request_serializer()
+
+            def get_response_serializers(self) -> Any:
+                if self.method == method:
+                    serializer = self.view.get_serializer(many=True).child
+                    component = self.resolve_serializer(serializer, "response")
+                    return {
+                        response_status: {
+                            "type": "array",
+                            "items": component.ref if component else {"type": "object"},
+                        }
+                    }
+                return super().get_response_serializers()
+
+        action_kwargs["schema"] = BatchSchema
+        return action
+
+    return decorate
 
 
 class ViewSetMixin:
@@ -142,12 +177,14 @@ class BaseModelViewSet(viewsets.ModelViewSet[_M], ViewSetMixin, DownloadMixin):
                 return
         super().check_permissions(request)
 
+    @_extend_batch_schema("POST", status.HTTP_201_CREATED)
     @decorators.action(methods=["post"], detail=False)
     def batch_create(self, request, *args, **kwargs):
         if request.method == "GET":
             return self.list(request)
         return self.create(request, many=True)
 
+    @_extend_batch_schema("PATCH", status.HTTP_200_OK)
     @decorators.action(methods=["patch", "get"], detail=False)
     def batch_update(self, request):
         if request.method == "GET":

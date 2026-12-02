@@ -13,6 +13,8 @@ graphene-django converter auto-registration in ``apibase/__init__.py`` still
 runs against configured settings.
 """
 
+from importlib.util import find_spec
+
 from django.core.management.utils import get_random_secret_key
 
 DEBUG = True
@@ -48,6 +50,8 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ],
 }
+if find_spec("drf_spectacular"):
+    REST_FRAMEWORK["DEFAULT_SCHEMA_CLASS"] = "drf_spectacular.openapi.AutoSchema"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
