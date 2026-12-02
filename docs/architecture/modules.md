@@ -81,11 +81,14 @@ apibase/
 - `ListCharInFilter`, `ListIntegerInFilter` - リストフィルタ
 - `MonthFromToRangeFilter` - 月範囲フィルタ
 - `CharRangeFilter` - 文字列範囲フィルタ
+- `OrderingFilter` - 1 件 1 行を保つ並べ替え（DRF の `OrderingFilter` の派生）
 
 **依存関係**:
 - `django_filters`
 - `jaconv`
+- `rest_framework`
 - `fields`
+- `querysets`
 
 ---
 
