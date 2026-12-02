@@ -213,6 +213,49 @@ from apibase.filters import IntFilter
 
 ---
 
+### OrderingFilter
+
+DRF の `OrderingFilter` の派生です。並べ替えても 1 件が 1 行のまま残る指定だけを受け付けます。
+
+```python
+REST_FRAMEWORK = {
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "apibase.filters.OrderingFilter",
+    ],
+}
+```
+
+**継承元**
+
+- `rest_framework.filters.OrderingFilter`
+
+次の指定は、`ordering_fields` に書いてあっても受け付けません。DRF が候補外の指定を扱うのと同じく無視し、
+view の `ordering` で並べます。
+
+| 指定 | 受け付けない理由 |
+|------|------------------|
+| 逆 FK・M2M・GenericRelation をたどるフィールド（`tags`、`tags__name`、`groups`） | 関連先の件数だけ行が複製されます。件数は複製前の行を数えるため、同じ行が複数のページに表示され、別の行がどのページにも表示されません。`distinct()` では解消しません |
+| フィールドにも annotation にも解決できない名前と transform（`related_name` の無い逆 FK の `child_set`、`name__nope` など） | `order_by()` が `FieldError` を送出します |
+
+`ordering_fields` を書かない view では、DRF は serializer の全フィールドを候補にします。
+`many=True` の入れ子 serializer や M2M のフィールドも候補に入りますが、上の規則で除外します。
+
+多値の関連の値で並べ替える場合は、集約か `Subquery` を annotate し、その名前を `ordering_fields` に書きます。
+
+```python
+from django.db.models import Min
+
+class VendorViewSet(BaseModelViewSet):
+    queryset = Vendor.objects.annotate(first_tag=Min("tags__name"))
+    ordering_fields = ["name", "first_tag"]
+    ordering = ["id"]
+```
+
+view の `ordering` は検査しません。既定の並び順に多値の関連を書かないでください。
+
+---
+
 ### RelatedFilterSetMixin
 
 関連フィルタセットを作成するためのミックスインです。

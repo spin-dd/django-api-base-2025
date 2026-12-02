@@ -8,7 +8,7 @@ apibaseは、Django REST FrameworkおよびGrapheneを拡張し、以下の機�
 
 - **ViewSet拡張**: バッチ作成・更新、ファイルダウンロード機能を備えた拡張ViewSet
 - **Serializer拡張**: ネストシリアライザ対応、URNフィールド、エンドポイントフィールド
-- **フィルタリング**: 日本語対応のWordFilter、範囲フィルタ、リストフィルタ
+- **フィルタリング**: 日本語対応のWordFilter、範囲フィルタ、リストフィルタ、行を複製しない並べ替え
 - **GraphQL統合**: Graphene-Djangoとの統合、カスタムフィールド、コネクション
 - **WebSocket**: Django Channelsとの統合
 - **ユーティリティ**: URNシステム、ストレージ、アーカイブ機能
