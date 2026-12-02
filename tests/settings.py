@@ -34,6 +34,10 @@ INSTALLED_APPS = [
     "tests",
 ]
 
+REST_FRAMEWORK = {}
+if find_spec("drf_spectacular"):
+    REST_FRAMEWORK["DEFAULT_SCHEMA_CLASS"] = "drf_spectacular.openapi.AutoSchema"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # No migrations for the tests app — tables are created directly from model
@@ -42,6 +46,3 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 MIGRATION_MODULES = {"tests": None}
 
 USE_TZ = True
-
-if find_spec("drf_spectacular"):
-    REST_FRAMEWORK = {"DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema"}
