@@ -2,6 +2,13 @@
 
 apibaseの変更履歴です。
 
+## v0.4.11 (2026-12-02)
+
+### Added
+
+- `apibase.filters.OrderingFilter` を追加する。逆 FK・M2M・GenericRelation をたどる並べ替えの指定と、解決できない指定を無視し、view の既定の並び順で返す。一覧の件数とページの中身が一致する。
+- `apibase.querysets.keeps_one_row_per_object()` を追加する。並べ替えの指定が 1 件 1 行のまま残るかを、SQL を実行せずに判定する。
+
 ## v0.4.8 (2026-10-05)
 
 ### Fixed
