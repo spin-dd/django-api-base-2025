@@ -13,6 +13,8 @@ graphene-django converter auto-registration in ``apibase/__init__.py`` still
 runs against configured settings.
 """
 
+from importlib.util import find_spec
+
 DEBUG = True
 
 DATABASES = {
@@ -40,3 +42,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 MIGRATION_MODULES = {"tests": None}
 
 USE_TZ = True
+
+if find_spec("drf_spectacular"):
+    REST_FRAMEWORK = {"DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema"}
