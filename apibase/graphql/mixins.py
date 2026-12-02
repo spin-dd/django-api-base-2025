@@ -1,5 +1,6 @@
 import json
 
+from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 
 import graphene.relay
@@ -7,6 +8,7 @@ from graphene.types import generic
 
 from .. import identity
 from .encoders import JSONEncode
+from .nodes import get_visible_node
 
 
 class NodeMixin:
@@ -33,10 +35,9 @@ class NodeMixin:
 
     @classmethod
     def get_node(cls, info, id):
-        queryset = cls.get_queryset(cls._meta.model.objects, info)
         try:
-            return queryset.get(pk=id)
-        except cls._meta.model.DoesNotExist:
+            return get_visible_node(cls, info, id)
+        except ValidationError:
             return None
 
 
