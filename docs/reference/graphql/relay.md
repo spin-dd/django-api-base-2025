@@ -84,4 +84,6 @@ class ChapterNode(NodeMixin, DjangoObjectType):
 
 `required`・`description` など `graphene.Field` の引数も指定できます。`required=True` にした場合、閲覧範囲外の参照先は GraphQL のエラーになります。
 
+参照先の型の `get_queryset` が `prefetch_related` を含む場合は、参照先の `pk` だけを選択したときも、その prefetch のクエリを発行します。クエリ数はページの行数によらず一定です。
+
 同じフィールドを別名で複数回選択しても、取得結果を再利用します。`NodeSet` 以外から取得した行では、その行の参照先だけを取得します。
