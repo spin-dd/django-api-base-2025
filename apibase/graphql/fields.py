@@ -1,10 +1,13 @@
 # https://docs.graphene-python.org/projects/django/en/latest/queries/
+from django.db.models import Model
+
 from django_filters.utils import get_field_parts
 from graphene_django.filter import DjangoFilterConnectionField
 
 from .. import filters, utils
 from ..querysets import duplicating_join_aliases
 from .connections import FilteringConnection
+from .nodes import PAGE_ROWS
 
 
 def _filter_needs_distinct(filter_field, model):
@@ -125,6 +128,11 @@ class NodeSet(DjangoFilterConnectionField):
 
         start_offset = utils.resolve_start_offset(0, args.get("after"))
         connection.page_info.has_previous_page = start_offset > 0
+
+        page = tuple(edge.node for edge in connection.edges)
+        for row in page:
+            if isinstance(row, Model):
+                setattr(row, PAGE_ROWS, page)
 
         return connection
 

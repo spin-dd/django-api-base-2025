@@ -159,6 +159,7 @@ nav:
       - mixins: reference/graphql/mixins.md
       - fields: reference/graphql/fields.md
       - connections: reference/graphql/connections.md
+      - relay: reference/graphql/relay.md
     - contrib:
       - reference/contrib/index.md
       - schema: reference/contrib/schema.md

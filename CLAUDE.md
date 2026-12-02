@@ -68,6 +68,7 @@ uv run mkdocs build --strict
 - `mixins.py`: GraphQL用Mixin
 - `fields.py`: カスタムGraphQLフィールド
 - `connections.py`: Relay仕様のConnection実装
+- `relay.py`: 登録した型から単件・一覧・`node` を組み立てる `model_query_fields()`、一覧の親参照をページ単位で取得する `related_node()`
 
 ### apibase.contrib
 - `schema.py`: drf-spectacular連携（optional dependency）

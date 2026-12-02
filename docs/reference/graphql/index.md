@@ -9,6 +9,7 @@ GraphQL関連モジュールのリファレンスです。
 | [mixins](mixins.md) | GraphQLミックスイン |
 | [fields](fields.md) | GraphQLフィールド |
 | [connections](connections.md) | Relayコネクション |
+| [relay](relay.md) | 業務モデルの単件・一覧・node の登録 |
 
 ## 概要
 

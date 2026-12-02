@@ -60,7 +60,7 @@ build-backend = "hatchling.build"
 packages = ["apibase"]
 
 [tool.uv.sources]
-django-channels-graphql-ws = { git = "https://github.com/shiftone-ai/DjangoChannelsGraphqlWs", branch = "feature/py312" }
+django-channels-graphql-ws = { git = "https://github.com/shiftone-ai/DjangoChannelsGraphqlWs", rev = "bd0ae5529078e1d04453336ed58786ddd02f42c8" }
 djangorestframework-filters = { git = "https://github.com/philipn/django-rest-framework-filters.git" }
 
 
