@@ -18,7 +18,8 @@ from apibase.graphql.relay import InvalidRelayId, ModelQuery, model_query_fields
 | --- | --- | --- |
 | `node` | — | 登録する `DjangoObjectType` |
 | `connection` | `NodeSet` | `{name}_set` のフィールドのクラス |
-| `name` | モデル名 | 単件のフィールド名。一覧は `{name}_set` |
+| `name` | モデル名 | 一覧のフィールド名 `{name}_set` と、単件のフィールド名の既定値 |
+| `single_name` | `name` | 単件のフィールド名。一覧の名前は変わらない |
 
 主キーが整数で、FilterSet に `pk` が無い場合は、`{name}_set` に `pk: Int` を追加します。
 
@@ -36,7 +37,7 @@ Query = type(
         [
             ModelQuery(BookNode),
             ModelQuery(AuthorNode, connection=AuthorNodeSet),
-            ModelQuery(ReportNode, name="report_node"),
+            ModelQuery(ReportNode, single_name="report_node"),
         ],
         extra_node_types=(ProfileNode,),
     ),

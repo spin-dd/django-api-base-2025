@@ -225,6 +225,22 @@ def test_set_adds_pk_to_a_filterset_without_it():
     assert (data, errors) == ({"child_set": {"edges": [{"node": {"name": "c"}}]}}, [])
 
 
+@pytest.mark.django_db
+def test_single_name_renames_only_the_single_field():
+    parent = Parent.objects.create(name="alpha")
+    schema = _schema(ModelQuery(ParentNode, single_name="parent_node"))
+    data, errors = _execute(
+        schema,
+        "query ($id: ID!) { parent_node(id: $id) { name } parent_set { edges { node { name } } } }",
+        id=to_global_id("ParentNode", parent.pk),
+    )
+    assert (data, errors) == (
+        {"parent_node": {"name": "alpha"}, "parent_set": {"edges": [{"node": {"name": "alpha"}}]}},
+        [],
+    )
+    assert "parent" not in schema.graphql_schema.query_type.fields
+
+
 def test_registering_a_type_without_a_scope_is_rejected():
     class UnscopedParentNode(DjangoObjectType):
         class Meta:

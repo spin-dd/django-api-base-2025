@@ -39,11 +39,13 @@ InvalidIdHandler = Callable[[InvalidRelayId], object]
 class ModelQuery:
     node: type[GrapheneDjangoObjectType]
     connection: type[NodeSet] = NodeSet
-    name: str | None = None
+    name: str = ""
+    single_name: str = ""
 
-    @property
-    def field_name(self) -> str:
-        return self.name or self.node._meta.model._meta.model_name
+    def __post_init__(self) -> None:
+        name = self.name or self.node._meta.model._meta.model_name
+        object.__setattr__(self, "name", name)
+        object.__setattr__(self, "single_name", self.single_name or name)
 
 
 def _require_scope(node: type[GrapheneDjangoObjectType]) -> None:
@@ -130,9 +132,9 @@ def model_query_fields(
     extra_node_types: Iterable[type[graphene.ObjectType]] = (),
     on_invalid_id: InvalidIdHandler | None = None,
 ) -> dict[str, graphene.Field]:
-    """Build ``{name}(id:)``, ``{name}_set`` and a ``node(id:)`` limited to the registered types.
+    """Build ``{single_name}(id:)``, ``{name}_set`` and a ``node(id:)`` limited to the registered types.
 
-    The single field and ``node`` read rows through the same ``get_queryset`` as the list. A malformed ID,
+    ``name`` defaults to the model name and ``single_name`` to ``name``. The single field and ``node`` read rows through the same ``get_queryset`` as the list. A malformed ID,
     an ID of another type and an ID whose key cannot exist resolve to null; ``on_invalid_id`` receives the
     reason first and may raise to report an error instead. ``extra_node_types`` are reachable only through
     ``node`` and are fetched by their own ``get_node``.
@@ -141,14 +143,12 @@ def model_query_fields(
     fields: dict[str, graphene.Field] = {}
     for query in queries:
         _require_scope(query.node)
-        fields[query.field_name] = graphene.Field(
+        fields[query.single_name] = graphene.Field(
             query.node,
             id=graphene.ID(required=True, description=ID_DESCRIPTION),
             resolver=partial(_resolve_single, query.node, on_invalid_id),
         )
-        fields[f"{query.field_name}_set"] = query.connection(
-            query.node, filterset_class=_filterset_with_pk(query.node)
-        )
+        fields[f"{query.name}_set"] = query.connection(query.node, filterset_class=_filterset_with_pk(query.node))
     fields["node"] = graphene.Field(
         graphene.relay.Node,
         id=graphene.ID(required=True, description=ID_DESCRIPTION),
