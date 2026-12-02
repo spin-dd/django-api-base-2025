@@ -1,8 +1,11 @@
 """QuerySet inspection helpers shared by API transports."""
 
+from functools import reduce
+
 from django.core.exceptions import FieldError
 from django.db.models import ForeignObjectRel, QuerySet
 from django.db.models.constants import LOOKUP_SEP
+from django.db.models.expressions import Col
 from django.db.models.sql.datastructures import Join
 
 
@@ -34,13 +37,17 @@ def keeps_one_row_per_object(queryset: QuerySet, name: str) -> bool:
     qualifies as it is. A field path qualifies when every relation it crosses
     is single-valued; a path through a reverse FK, M2M or GenericRelation
     repeats rows, and ``distinct()`` cannot remove them because the ordering
-    column joins the ``SELECT`` list. A name that does not resolve does not
-    qualify.
+    column joins the ``SELECT`` list. A name, lookup or transform that does
+    not resolve does not qualify.
     """
-    if name in queryset.query.annotations:
+    query = queryset.query
+    if name in query.annotations:
         return True
     try:
-        path, *_ = queryset.query.names_to_path(name.split(LOOKUP_SEP), queryset.model._meta)
+        path, final_field, _, transforms = query.names_to_path(name.split(LOOKUP_SEP), queryset.model._meta)
+        if any(info.m2m for info in path):
+            return False
+        reduce(query.try_transform, transforms, Col(None, final_field))
     except FieldError:
         return False
-    return not any(info.m2m for info in path)
+    return True

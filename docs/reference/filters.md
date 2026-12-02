@@ -236,7 +236,7 @@ view の `ordering` で並べます。
 | 指定 | 受け付けない理由 |
 |------|------------------|
 | 逆 FK・M2M・GenericRelation をたどるフィールド（`tags`、`tags__name`、`groups`） | 関連先の件数だけ行が複製されます。件数は複製前の行を数えるため、同じ行が複数のページに表示され、別の行がどのページにも表示されません。`distinct()` では解消しません |
-| フィールドにも annotation にも解決できない名前（`related_name` の無い逆 FK の `child_set` など） | `order_by()` が `FieldError` を送出します |
+| フィールドにも annotation にも解決できない名前と transform（`related_name` の無い逆 FK の `child_set`、`name__nope` など） | `order_by()` が `FieldError` を送出します |
 
 `ordering_fields` を書かない view では、DRF は serializer の全フィールドを候補にします。
 `many=True` の入れ子 serializer や M2M のフィールドも候補に入りますが、上の規則で除外します。

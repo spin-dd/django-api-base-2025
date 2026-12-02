@@ -36,7 +36,8 @@ SQL は実行しません。
 | annotation の名前 | `True` |
 | 単値 FK・一対一だけをたどるフィールド | `True` |
 | 逆 FK・M2M・GenericRelation をたどるフィールド | `False` |
-| 解決できない名前 | `False` |
+| 登録済みの transform を付けた単値のフィールド（`name__lower`） | `True` |
+| 解決できない名前・lookup・transform（`child_set`、`name__nope`） | `False` |
 
 多値の関連で並べ替えると、関連先の件数だけ行が複製されます。`order_by()` の列は `SELECT` に
 加わるため、`distinct()` を掛けても複製された行は残ります。REST では

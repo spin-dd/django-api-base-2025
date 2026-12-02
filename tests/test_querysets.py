@@ -1,8 +1,13 @@
 """Public JOIN fan-out inspection shared by GraphQL and REST consumers."""
 
 from django.contrib.auth.models import User
+from django.db.models import CharField, Count
+from django.db.models.functions import Lower
+from django.test.utils import register_lookup
 
-from apibase.querysets import duplicating_join_aliases
+import pytest
+
+from apibase.querysets import duplicating_join_aliases, keeps_one_row_per_object
 from tests.models import Parent, Vendor, VendorTag
 
 
@@ -44,3 +49,15 @@ def test_unreferenced_duplicating_join_is_excluded():
 
     assert queryset.query.alias_refcount[tag_alias] == 0
     assert duplicating_join_aliases(queryset) == set()
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [("name__lower", True), ("name__nope", False), ("n_tags__nope", False)],
+)
+def test_ordering_transform_must_resolve(name: str, expected: bool) -> None:
+    """A trailing transform qualifies only when ``order_by()`` can resolve it."""
+    queryset = Vendor.all_objects.annotate(n_tags=Count("tags"))
+
+    with register_lookup(CharField, Lower):
+        assert keeps_one_row_per_object(queryset, name) is expected
