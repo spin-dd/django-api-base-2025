@@ -2,6 +2,13 @@
 
 apibaseの変更履歴です。
 
+## v0.4.12 (2026-12-15)
+
+### Added
+
+- `apibase.preconditions.parse_if_match` で If-Match を解析し、強いタグだけを現在のバージョンと比較する。
+- `apibase[s3]` をインストールすると、`apibase.storage_urls.signed_file_url` で有効期限が最大300秒の URL を発行できる。S3 の署名が無効な場合や CloudFront の署名者が未設定の場合は `None` を返す。
+
 ## v0.4.11 (2026-12-02)
 
 ### Added

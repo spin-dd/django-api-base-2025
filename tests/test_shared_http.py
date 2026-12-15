@@ -1,7 +1,10 @@
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from botocore import UNSIGNED
+from botocore.config import Config
 from storages.backends.s3 import S3Storage
 
 from apibase.preconditions import parse_if_match, version_matches
@@ -43,3 +46,30 @@ def test_unsigned_and_expired_storage_never_issue_a_url() -> None:
                 "ResponseContentDisposition": "inline",
             },
         }
+
+
+def test_unsigned_client_override_cannot_issue_a_url() -> None:
+    storage = S3Storage(
+        bucket_name="fixture",
+        access_key="fixture",
+        secret_key="fixture",
+        querystring_auth=True,
+        signature_version="s3v4",
+        client_config=Config(signature_version=UNSIGNED),
+    )
+    file = SimpleNamespace(storage=storage, name="secret.pdf")
+    assert signed_file_url(file, content_type="application/pdf") is None
+
+    file.storage = S3Storage(
+        bucket_name="fixture",
+        access_key="fixture",
+        secret_key="fixture",
+        querystring_auth=True,
+        signature_version="s3v4",
+        querystring_expire=900,
+    )
+    url = signed_file_url(file, content_type="application/pdf")
+    assert url
+    query = parse_qs(urlsplit(url).query)
+    assert query["X-Amz-Signature"]
+    assert query["X-Amz-Expires"] == ["300"]

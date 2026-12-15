@@ -4,6 +4,7 @@ from typing import Any
 
 from django.utils.http import content_disposition_header
 
+from botocore import UNSIGNED
 from storages.backends.s3 import S3Storage
 
 
@@ -17,6 +18,8 @@ def signed_file_url(
     if not storage.querystring_auth or storage.querystring_expire < 1:
         return None
     if storage.custom_domain and not storage.cloudfront_signer:
+        return None
+    if not storage.custom_domain and storage.client_config.signature_version is UNSIGNED:
         return None
     parameters = {
         "ResponseCacheControl": "private, no-store",
