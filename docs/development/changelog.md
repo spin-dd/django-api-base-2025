@@ -8,6 +8,12 @@ apibaseの変更履歴です。
 
 - `clone_filter_fields()` は django-filter の `OrderingFilter` を複製対象から除外する。複製した並べ替え引数は GraphQL スキーマから除外される。関連先の列で並べ替える場合は複製先のフィルタセットで宣言する。
 
+## v0.4.13 (2026-12-22)
+
+### Fixed
+
+- `apibase.utils.gql_query()` が Graphene 3 のスキーマを受け付け、Django ORM を参照するローカル GraphQL リゾルバーを同期実行する。
+
 ## v0.4.12 (2026-12-15)
 
 ### Added

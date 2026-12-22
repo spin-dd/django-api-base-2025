@@ -4,8 +4,13 @@ Covers GQU-006 to_content_disposition, GQU-007 get_filename_from_header
 (round-trip), and GQU-001 strip_relay.
 """
 
+import graphene
+import pytest
+
 from apibase.graphql.utils import strip_relay
-from apibase.utils import get_filename_from_header, to_content_disposition
+from apibase.utils import get_filename_from_header, gql_query, to_content_disposition
+
+from .models import Parent
 
 # ---------------------------------------------------------------------------
 # GQU-006 / GQU-007 Content-Disposition round-trip
@@ -76,3 +81,19 @@ def test_strip_relay_recurses_into_plain_dicts():
     data = {"meta": {"total": 3}, "items": {"edges": [{"node": {"id": 1}}]}}
 
     assert strip_relay(data, recursive=True) == {"meta": {"total": 3}, "items": [{"id": 1}]}
+
+
+@pytest.mark.django_db
+def test_gql_query_executes_graphene_schema_with_database_resolver() -> None:
+    parent = Parent.objects.create(name="Parent")
+
+    class Query(graphene.ObjectType):
+        parent_name = graphene.String(id=graphene.ID(required=True))
+
+        @staticmethod
+        def resolve_parent_name(root: object, info: graphene.ResolveInfo, id: str) -> str:
+            return Parent.objects.get(pk=id).name
+
+    data = gql_query(graphene.Schema(query=Query), "query ($id: ID!) { parentName(id: $id) }", id=str(parent.pk))
+
+    assert data == {"parentName": "Parent"}
