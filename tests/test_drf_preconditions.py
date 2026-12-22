@@ -2,8 +2,11 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+from django.test import override_settings
+
 import pytest
 from rest_framework.exceptions import ValidationError
+from rest_framework.renderers import StaticHTMLRenderer
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory
@@ -86,3 +89,12 @@ def test_unrelated_validation_error_uses_drf_handling() -> None:
     assert response.status_code == 400
     assert response["Content-Type"] == "application/json"
     assert json.loads(response.content) == ["Unrelated validation failure"]
+
+
+@override_settings(TEMPLATES=[{"BACKEND": "django.template.backends.django.DjangoTemplates"}])
+def test_html_error_response_preserves_the_selected_renderer_media_type() -> None:
+    request = APIRequestFactory().patch("/example/", {}, format="json", headers={"Accept": "text/html"})
+    response = UpdateView.as_view(renderer_classes=[StaticHTMLRenderer])(request)
+    response.render()
+    assert response.status_code == 428
+    assert response["Content-Type"] == "text/html; charset=utf-8"

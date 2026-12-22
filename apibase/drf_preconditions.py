@@ -7,6 +7,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from rest_framework import status
 from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.renderers import JSONRenderer
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
@@ -94,5 +95,7 @@ def precondition_exception_response(
         errors=errors,
         trace_id=trace_id,
     )
-    response.content_type = PROBLEM_MEDIA_TYPE
+    renderer = getattr(context.get("request"), "accepted_renderer", None)
+    if renderer is None or isinstance(renderer, JSONRenderer):
+        response.content_type = PROBLEM_MEDIA_TYPE
     return response

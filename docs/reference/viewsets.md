@@ -217,4 +217,4 @@ class ProductViewSet(BaseModelViewSet):
 
 閲覧範囲の QuerySet と更新権限の関数は呼び出し元で指定します。QuerySet にデータベースの指定がある場合はその接続を利用し、省略時はモデルの書き込み先を利用します。
 
-例外ハンドラーでは `precondition_exception_response(exc, context, type_uri=..., title=...)` を利用できます。関数はバージョン不一致を 412 に変換し、412・428・400 の更新条件エラーを `application/problem+json` で返します。各 API の契約に従って `type_uri` と `title` を指定します。関数が `None` を返す例外は、既存の例外ハンドラーで処理します。
+例外ハンドラーでは `precondition_exception_response(exc, context, type_uri=..., title=...)` を利用できます。関数はバージョン不一致を 412 に変換し、412・428・400 の更新条件エラーの JSON 応答に `application/problem+json` を指定します。各 API の契約に従って `type_uri` と `title` を指定します。関数が `None` を返す例外は、既存の例外ハンドラーで処理します。
