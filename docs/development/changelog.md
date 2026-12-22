@@ -2,6 +2,12 @@
 
 apibaseの変更履歴です。
 
+## v0.4.14 (2026-12-22)
+
+### Fixed
+
+- GraphQL のリスト型フィルターで `APIBASE["GRAPHQL_ALLOW_NULL_FILTER_ITEMS"] = True` を指定すると、既存の `[Int]` や `[String]` 型の変数を引き続き使用できる。
+
 ## v0.4.13 (2026-12-22)
 
 ### Fixed
