@@ -9,7 +9,7 @@ from gql.transport.exceptions import TransportQueryError
 from graphene import Schema
 from graphene_django.forms.converter import convert_form_field
 from graphene_django.settings import graphene_settings
-from graphql import GraphQLSchema, graphql_sync
+from graphql import GraphQLSchema, execute_sync, parse, validate
 from graphql_relay import get_offset_with_default, to_global_id
 
 
@@ -64,12 +64,19 @@ def resolve_start_offset(slice_start, after):
     return max(slice_start - 1, after_offset, -1) + 1
 
 
-def gql_query(schema: Schema | GraphQLSchema, query_str: str, **params: Any) -> dict[str, Any] | None:
-    if isinstance(schema, Schema):
-        schema = schema.graphql_schema
-    result = graphql_sync(schema, query_str, variable_values=params)
+def gql_query(schema: Schema | GraphQLSchema, query_str: str, **params: Any) -> dict[str, Any]:
+    graphql_schema = schema.graphql_schema if isinstance(schema, Schema) else schema
+    document = parse(query_str)
+    validation_errors = validate(graphql_schema, document)
+    if validation_errors:
+        raise validation_errors[0]
+
+    result = execute_sync(graphql_schema, document, variable_values=params, check_sync=True)
     if result.errors:
-        raise TransportQueryError(str(result.errors[0]), errors=result.errors, data=result.data)
+        raise TransportQueryError(
+            str(result.errors[0]), errors=result.errors, data=result.data, extensions=result.extensions
+        )
+    assert result.data is not None
     return result.data
 
 
