@@ -8,6 +8,8 @@ logger = getLogger()
 class GraphqlWsConsumer(channels_graphql_ws.GraphqlWsConsumer):
     """Channels WebSocket consumer which provides GraphQL API."""
 
+    run_sync_resolvers_in_thread = True
+
     async def on_connect(self, payload):
         """New client connection handler."""
         logger.debug(f"on_connect ---------------{self.channel_name} {payload}")
