@@ -340,8 +340,19 @@ def clone_filter_fields(filter_class, prefix, distinct=None, fields=None, exclud
     source = {**filter_class.declared_filters, **filter_class.base_filters}
     keys = _select_filter_keys(source, filter_class, fields, exclude)
     keys = [key for key in keys if not isinstance(source[key], django_filters.OrderingFilter)]
-    keys = _apply_method_policy(source, keys, filter_class, methods)
-    return dict(_item(key, source[key], distinct=distinct) for key in keys)
+    keep = set(_apply_method_policy(source, keys, filter_class, methods))
+    return {
+        **dict(
+            _item(key, instance, distinct=distinct)
+            for key, instance in filter_class.declared_filters.items()
+            if key in keep
+        ),
+        **dict(
+            _item(key, instance, distinct=distinct)
+            for key, instance in filter_class.base_filters.items()
+            if key in keep
+        ),
+    }
 
 
 def make_related_filterset(type_name, distinct=True, base_filters=None, methods="keep", **related_filters):
