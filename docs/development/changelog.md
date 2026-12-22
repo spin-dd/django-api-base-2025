@@ -2,6 +2,12 @@
 
 apibaseの変更履歴です。
 
+## Unreleased
+
+### Removed
+
+- `clone_filter_fields()` は django-filter の `OrderingFilter` を複製対象から除外する。複製した並べ替え引数は GraphQL スキーマから除外される。関連先の列で並べ替える場合は複製先のフィルタセットで宣言する。
+
 ## v0.4.14 (2026-12-22)
 
 ### Fixed
