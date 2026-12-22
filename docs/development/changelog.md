@@ -7,6 +7,8 @@ apibaseの変更履歴です。
 ### Added
 
 - `apibase.problems` に RFC 9457 の Problem Details の本文生成を追加する。GraphQL の入力エラー・既知のエラー・想定外の例外の分類も共通化する。
+- `apibase.commands.run_versioned()` を追加する。レコードをロックしてバージョンを照合し、更新を同じトランザクションで実行する。更新先の DB ですでにトランザクションが開始されている場合は例外を送出する。
+- `apibase.drf_preconditions` に ETag の生成と、If-Match の欠落・不正・不一致を 428・400・412 の Problem Details で返す処理を追加する。
 
 ### Fixed
 
