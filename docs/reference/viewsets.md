@@ -203,3 +203,18 @@ class ProductViewSet(BaseModelViewSet):
         # カスタムファイル名
         return f"{instance.name}_{field.field.name}.pdf"
 ```
+
+## If-Match による更新
+
+`apibase.drf_preconditions.expected_version(request)` は RFC 9110 の If-Match を解析します。ヘッダーの欠落は 428、構文不正は 400 です。本文にバージョンを指定する入力も拒否する場合は `field="version"` のようにフィールド名を指定します。成功応答には保存後の値で `etag_header(version)` を指定できます。
+
+`apibase.commands.run_versioned(visible_rows, pk, expected_version=..., authorize=..., get_version=..., perform=...)` は、1つのトランザクションで次の順に処理します。
+
+1. 主キーで対象の行をロックし、`visible_rows` に含まれることを確認します。対象なしと閲覧範囲外には同じモデルの `DoesNotExist` を送出します。
+2. ロックした行で `authorize` を評価します。拒否には Django の `PermissionDenied` を送出します。
+3. `get_version` の値を照合します。不一致には `apibase.preconditions.EntityVersionConflict` を送出します。
+4. `perform` はロックした行とデータベースの alias を受け取ります。指定された接続で保存し、バージョンを更新します。処理中の例外は同じトランザクションの更新をロールバックします。
+
+閲覧範囲の QuerySet と更新権限の関数は呼び出し元で指定します。QuerySet にデータベースの指定がある場合はその接続を利用し、省略時はモデルの書き込み先を利用します。command はその接続でトランザクションを開始します。選択した接続に既存トランザクションがある場合は `TransactionManagementError` を送出します。更新と同じトランザクションに含める処理は `perform` に含めます。
+
+例外ハンドラーでは `precondition_exception_response(exc, context, type_uri=..., title=...)` を利用できます。関数はバージョン不一致を 412 に変換し、412・428・400 の更新条件エラーを返します。HTML・CSV では選択された renderer を利用します。PDF・TSV などの renderer が選択された場合もエラーは `application/problem+json` で返します。各 API の契約に従って `type_uri`、`title`、必要に応じて `detail` を指定します。関数が `None` を返す例外は、既存の例外ハンドラーで処理します。
