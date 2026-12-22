@@ -295,6 +295,9 @@ def _apply_method_policy(source, keys, filter_class, methods):
 def clone_filter_fields(filter_class, prefix, distinct=None, fields=None, exclude=None, methods="keep"):
     """Clone ``filter_class``'s filters under ``prefix`` (``prefix__<key>``).
 
+    django-filter ``OrderingFilter`` instances are excluded, including when
+    explicitly selected in ``fields``.
+
     ``fields`` / ``exclude`` name **source** filter keys (before prefixing) and are
     mutually exclusive; an unknown name raises rather than silently widening the
     cloned set.
@@ -336,22 +339,9 @@ def clone_filter_fields(filter_class, prefix, distinct=None, fields=None, exclud
 
     source = {**filter_class.declared_filters, **filter_class.base_filters}
     keys = _select_filter_keys(source, filter_class, fields, exclude)
-    keep = set(_apply_method_policy(source, keys, filter_class, methods))
-
-    # Declared first, then base, so that both the key order and "base wins" match
-    # what callers already have: the order decides the order filters are applied in.
-    return {
-        **dict(
-            _item(key, instance, distinct=distinct)
-            for key, instance in filter_class.declared_filters.items()
-            if key in keep
-        ),
-        **dict(
-            _item(key, instance, distinct=distinct)
-            for key, instance in filter_class.base_filters.items()
-            if key in keep
-        ),
-    }
+    keys = [key for key in keys if not isinstance(source[key], django_filters.OrderingFilter)]
+    keys = _apply_method_policy(source, keys, filter_class, methods)
+    return dict(_item(key, source[key], distinct=distinct) for key in keys)
 
 
 def make_related_filterset(type_name, distinct=True, base_filters=None, methods="keep", **related_filters):

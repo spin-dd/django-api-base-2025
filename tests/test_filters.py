@@ -19,7 +19,7 @@ from apibase.filters import (
     make_related_filterset,
     validate_method_filters,
 )
-from tests.models import Child, Parent
+from tests.models import Child, Parent, VendorTag
 
 pytestmark = pytest.mark.django_db
 
@@ -272,6 +272,18 @@ def test_clone_filter_fields_clones_every_filter_by_default():
     assert "parent__name__contains" in cloned
     assert "parent__pk" in cloned
     assert cloned["parent__name__contains"].field_name == "parent__name"
+
+
+@pytest.mark.parametrize("fields", [None, ["o"]])
+def test_clone_filter_fields_excludes_ordering_filters(fields: list[str] | None) -> None:
+    class TagFilter(BaseFilter):
+        o = django_filters.OrderingFilter(fields=("name",))
+
+        class Meta:
+            model = VendorTag
+            fields = ["name"]
+
+    assert "tags__o" not in clone_filter_fields(TagFilter, "tags", fields=fields)
 
 
 def test_clone_filter_fields_keeps_declared_filters_before_generated_ones():

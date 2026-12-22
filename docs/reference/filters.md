@@ -289,13 +289,14 @@ def clone_filter_fields(
 ```
 
 フィルタセットのフィールドを複製し、プレフィックスを追加します。
+django-filter の `OrderingFilter` は `fields` に明示した場合も複製対象外です。
 
 **引数**
 
 - `filter_class` - 複製元のフィルタクラス
 - `prefix` - フィールド名のプレフィックス
 - `distinct` - distinctの設定
-- `fields` - 複製するフィールド（Noneで全て）。名前は**複製元のフィルタキー**（プレフィックス前）
+- `fields` - 複製対象を絞るフィルタキー。名前は**複製元のフィルタキー**（プレフィックス前）
 - `exclude` - 除外するフィールド。`fields` との同時指定は `TypeError`
 - `methods` - 文字列 `method` を持つフィルタの扱い。`"keep"`（既定・複製する） / `"drop"`（複製しない） / `"error"`（複製を拒否して `ValueError`）
 
