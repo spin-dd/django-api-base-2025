@@ -1,12 +1,15 @@
 import re
+from typing import Any
 from urllib.parse import quote, unquote
 
 import six
 from django_filters.filters import RangeFilter
 from django_filters.utils import get_model_field
-from gql import Client, gql
+from gql.transport.exceptions import TransportQueryError
+from graphene import Schema
 from graphene_django.forms.converter import convert_form_field
 from graphene_django.settings import graphene_settings
+from graphql import GraphQLSchema, graphql_sync
 from graphql_relay import get_offset_with_default, to_global_id
 
 
@@ -61,10 +64,13 @@ def resolve_start_offset(slice_start, after):
     return max(slice_start - 1, after_offset, -1) + 1
 
 
-def gql_query(schema, query_str, **params):
-    client = Client(schema=schema)
-    query = gql(query_str)
-    return client.execute(query, variable_values=params)
+def gql_query(schema: Schema | GraphQLSchema, query_str: str, **params: Any) -> dict[str, Any] | None:
+    if isinstance(schema, Schema):
+        schema = schema.graphql_schema
+    result = graphql_sync(schema, query_str, variable_values=params)
+    if result.errors:
+        raise TransportQueryError(str(result.errors[0]), errors=result.errors, data=result.data)
+    return result.data
 
 
 def to_gql_relay_id(schema_name, id):
