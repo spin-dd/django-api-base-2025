@@ -2,6 +2,12 @@
 
 apibaseの変更履歴です。
 
+## v0.4.13 (2026-12-22)
+
+### Fixed
+
+- `apibase.utils.gql_query()` が Graphene 3 のスキーマを受け付け、Django ORM を参照するローカル GraphQL リゾルバーを同期実行する。
+
 ## v0.4.12 (2026-12-15)
 
 ### Added
