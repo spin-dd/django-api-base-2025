@@ -2,7 +2,15 @@
 
 apibaseの変更履歴です。
 
-## Unreleased
+## v0.4.15 (2026-12-22)
+
+### Added
+
+- `apibase.problems` に RFC 9457 の Problem Details の本文生成を追加する。GraphQL の入力エラー・既知のエラー・想定外の例外の分類も共通化する。
+
+### Fixed
+
+- WebSocket の GraphQL API で同期リゾルバーをスレッドで実行し、Django ORM を参照できるようにする。
 
 ### Removed
 
