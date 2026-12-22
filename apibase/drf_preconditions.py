@@ -4,14 +4,16 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote
 
+from django.http import JsonResponse
 from django.utils.translation import gettext, gettext_lazy
 
 from rest_framework import status
 from rest_framework.exceptions import APIException, ValidationError
-from rest_framework.renderers import JSONRenderer
+from rest_framework.renderers import BrowsableAPIRenderer, JSONRenderer, TemplateHTMLRenderer
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
+from rest_framework_csv.renderers import CSVRenderer
 
 from apibase.preconditions import EntityVersionConflict, ExpectedVersion, parse_if_match
 from apibase.problems import PROBLEM_MEDIA_TYPE, problem_details
@@ -76,7 +78,7 @@ def precondition_exception_response(
     title: str | None = None,
     detail: str | None = None,
     trace_id: str | None = None,
-) -> Response | None:
+) -> Response | JsonResponse | None:
     """Render version precondition exceptions and defer others to the caller."""
     if isinstance(exc, EntityVersionConflict):
         exc = PreconditionFailed()
@@ -94,7 +96,7 @@ def precondition_exception_response(
     else:
         default_detail = str(exc.detail)
         errors = None
-    response.data = problem_details(
+    body = problem_details(
         status=response.status_code,
         detail=default_detail if detail is None else detail,
         type_uri=type_uri,
@@ -103,6 +105,12 @@ def precondition_exception_response(
         trace_id=trace_id,
     )
     renderer = getattr(context.get("request"), "accepted_renderer", None)
+    if renderer is not None and not isinstance(
+        renderer, (JSONRenderer, BrowsableAPIRenderer, TemplateHTMLRenderer, CSVRenderer)
+    ):
+        headers = {name: value for name, value in response.headers.items() if name.lower() != "content-type"}
+        return JsonResponse(body, status=response.status_code, headers=headers, content_type=PROBLEM_MEDIA_TYPE)
+    response.data = body
     if renderer is None or isinstance(renderer, JSONRenderer):
         response.content_type = PROBLEM_MEDIA_TYPE
     return response

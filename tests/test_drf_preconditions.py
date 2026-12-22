@@ -2,12 +2,14 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+from django.conf import settings
+from django.http import JsonResponse
 from django.test import override_settings
 
 import pytest
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
-from rest_framework.renderers import BaseRenderer, StaticHTMLRenderer
+from rest_framework.renderers import BaseRenderer, BrowsableAPIRenderer, JSONRenderer, StaticHTMLRenderer
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory
@@ -15,7 +17,9 @@ from rest_framework.views import APIView, exception_handler
 
 from apibase.drf_preconditions import etag_header, expected_version, precondition_exception_response
 from apibase.preconditions import EntityVersionConflict
-from apibase.renderers import CsvRenderer
+from apibase.renderers import CsvRenderer, PdfRenderer, TsvRenderer
+
+urlpatterns: list[Any] = []
 
 
 class UpdateInput(serializers.Serializer):
@@ -28,10 +32,10 @@ class UpdateView(APIView):
     problem_title = "Update failed"
     include_requested_version = False
 
-    def get_exception_handler(self) -> Callable[[Exception, dict[str, Any]], Response | None]:
+    def get_exception_handler(self) -> Callable[[Exception, dict[str, Any]], Response | JsonResponse | None]:
         return self.handle_precondition_exception
 
-    def handle_precondition_exception(self, exc: Exception, context: dict[str, Any]) -> Response | None:
+    def handle_precondition_exception(self, exc: Exception, context: dict[str, Any]) -> Response | JsonResponse | None:
         problem = {
             "type_uri": self.problem_type_uri,
             "title": self.problem_title,
@@ -104,14 +108,32 @@ def test_unrelated_validation_error_uses_drf_handling() -> None:
     assert json.loads(response.content) == ["Unrelated validation failure"]
 
 
-@pytest.mark.parametrize(("renderer", "media_type"), [(StaticHTMLRenderer, "text/html"), (CsvRenderer, "text/csv")])
-@override_settings(TEMPLATES=[{"BACKEND": "django.template.backends.django.DjangoTemplates"}])
+@pytest.mark.parametrize(
+    ("renderer", "media_type"),
+    [(StaticHTMLRenderer, "text/html"), (BrowsableAPIRenderer, "text/html"), (CsvRenderer, "text/csv")],
+)
+@override_settings(
+    ROOT_URLCONF=__name__,
+    TEMPLATES=[{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}],
+)
 def test_error_response_preserves_non_json_renderer_media_type(renderer: type[BaseRenderer], media_type: str) -> None:
     request = APIRequestFactory().patch("/example/", {}, format="json", headers={"Accept": media_type})
-    response = UpdateView.as_view(renderer_classes=[renderer])(request)
-    response.render()
+    with override_settings(INSTALLED_APPS=[*settings.INSTALLED_APPS, "rest_framework"]):
+        response = UpdateView.as_view(renderer_classes=[JSONRenderer, renderer])(request)
+        response.render()
     assert response.status_code == 428
     assert response["Content-Type"].split(";")[0] == media_type
+
+
+@pytest.mark.parametrize("renderer", [PdfRenderer, TsvRenderer])
+def test_download_renderers_receive_json_precondition_errors(renderer: type[BaseRenderer]) -> None:
+    request = APIRequestFactory().patch("/example/", {}, format="json", headers={"Accept": renderer.media_type})
+    response = UpdateView.as_view(renderer_classes=[renderer])(request)
+    if isinstance(response, Response):
+        response.render()
+    assert response.status_code == 428
+    assert response["Content-Type"] == "application/problem+json"
+    assert json.loads(response.content)["status"] == 428
 
 
 @pytest.mark.parametrize("payload", ["null", "42", "true"])
