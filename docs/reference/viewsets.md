@@ -213,8 +213,8 @@ class ProductViewSet(BaseModelViewSet):
 1. 主キーで対象の行をロックし、`visible_rows` に含まれることを確認します。対象なしと閲覧範囲外には同じモデルの `DoesNotExist` を送出します。
 2. ロックした行で `authorize` を評価します。拒否には Django の `PermissionDenied` を送出します。
 3. `get_version` の値を照合します。不一致には `apibase.preconditions.EntityVersionConflict` を送出します。
-4. `perform` にロックした行を指定して更新します。保存とバージョンの更新は `perform` が担当します。処理中の例外は同じトランザクションの更新をロールバックします。
+4. `perform` はロックした行とデータベースの alias を受け取ります。指定された接続で保存し、バージョンを更新します。処理中の例外は同じトランザクションの更新をロールバックします。
 
-閲覧範囲の QuerySet と更新権限の関数は呼び出し元で指定します。QuerySet にデータベースの指定がある場合はその接続を利用し、省略時はモデルの書き込み先を利用します。
+閲覧範囲の QuerySet と更新権限の関数は呼び出し元で指定します。QuerySet にデータベースの指定がある場合はその接続を利用し、省略時はモデルの書き込み先を利用します。MySQL の既存トランザクション内で呼び出す場合は、ロック後の閲覧判定が最新のコミットを参照するよう Django の接続設定を `READ COMMITTED` にします。
 
-例外ハンドラーでは `precondition_exception_response(exc, context, type_uri=..., title=...)` を利用できます。関数はバージョン不一致を 412 に変換し、412・428・400 の更新条件エラーの JSON 応答に `application/problem+json` を指定します。各 API の契約に従って `type_uri` と `title` を指定します。関数が `None` を返す例外は、既存の例外ハンドラーで処理します。
+例外ハンドラーでは `precondition_exception_response(exc, context, type_uri=..., title=...)` を利用できます。関数はバージョン不一致を 412 に変換し、412・428・400 の更新条件エラーの JSON 応答に `application/problem+json` を指定します。各 API の契約に従って `type_uri`、`title`、必要に応じて `detail` を指定します。関数が `None` を返す例外は、既存の例外ハンドラーで処理します。

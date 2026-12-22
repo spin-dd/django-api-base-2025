@@ -1,5 +1,6 @@
 """DRF adapters for version-based If-Match preconditions."""
 
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote
 
@@ -27,10 +28,10 @@ class PreconditionRequired(APIException):
 class InvalidIfMatch(ValidationError):
     """The update precondition was supplied in an invalid form."""
 
-    def __init__(self, field: str, detail: str) -> None:
+    def __init__(self, detail: str, *, field: str | None = None) -> None:
         self.field = field
         self.message = detail
-        super().__init__({field: detail})
+        super().__init__(detail if field is None else {field: detail})
 
 
 class PreconditionFailed(APIException):
@@ -49,9 +50,11 @@ def expected_version(request: Request, *, field: str | None = None) -> ExpectedV
     try:
         expected = parse_if_match(header)
     except ValueError as exc:
-        raise InvalidIfMatch("If-Match", gettext("If-Match has an invalid format.")) from exc
-    if field is not None and field in request.data:
-        raise InvalidIfMatch(field, gettext("Specify the version in the If-Match header."))
+        raise InvalidIfMatch(gettext("If-Match has an invalid format.")) from exc
+    if field is not None:
+        data = request.data
+        if isinstance(data, Mapping) and field in data:
+            raise InvalidIfMatch(gettext("Specify the version in the If-Match header."), field=field)
     return expected
 
 
@@ -71,6 +74,7 @@ def precondition_exception_response(
     *,
     type_uri: str,
     title: str | None = None,
+    detail: str | None = None,
     trace_id: str | None = None,
 ) -> Response | None:
     """Render version precondition exceptions and defer others to the caller."""
@@ -81,15 +85,18 @@ def precondition_exception_response(
     response = exception_handler(exc, context)
     assert response is not None
     if isinstance(exc, InvalidIfMatch):
-        field = quote(exc.field.replace("~", "~0").replace("/", "~1"), safe="")
-        detail = exc.message
-        errors = [{"detail": detail, "pointer": f"#/{field}"}]
+        default_detail = exc.message
+        error = {"detail": default_detail}
+        if exc.field is not None:
+            field = quote(exc.field.replace("~", "~0").replace("/", "~1"), safe="")
+            error["pointer"] = f"#/{field}"
+        errors = [error]
     else:
-        detail = str(exc.detail)
+        default_detail = str(exc.detail)
         errors = None
     response.data = problem_details(
         status=response.status_code,
-        detail=detail,
+        detail=default_detail if detail is None else detail,
         type_uri=type_uri,
         title=title,
         errors=errors,
