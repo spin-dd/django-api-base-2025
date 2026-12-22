@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from django.core.exceptions import PermissionDenied
-from django.db import connections, transaction
+from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.db.transaction import TransactionManagementError
 
@@ -32,18 +32,13 @@ def run_versioned(
     The caller owns changes to the version and business state and must use the
     database alias passed to `perform` for the writes.
 
-    An existing MySQL transaction must use Django's READ COMMITTED isolation
-    level so the visibility query uses a fresh snapshot after the row lock.
+    The command starts its own transaction so earlier reads in a caller's
+    transaction cannot establish the snapshot for the visibility query.
     """
     model = visible_rows.model
     database = visible_rows.select_for_update().db
-    connection = connections[database]
-    if (
-        connection.vendor == "mysql"
-        and not connection.get_autocommit()
-        and getattr(connection, "isolation_level", None) != "read committed"
-    ):
-        raise TransactionManagementError("run_versioned requires READ COMMITTED inside an existing MySQL transaction.")
+    if not transaction.get_autocommit(using=database):
+        raise TransactionManagementError("run_versioned must start its own transaction on the write database.")
     with transaction.atomic(using=database):
         row = model._base_manager.using(database).select_for_update().filter(pk=pk).order_by("pk").first()
         if row is None or not visible_rows.using(database).filter(pk=pk).exists():

@@ -20,7 +20,7 @@ class DefaultWriteRouter:
         return "default"
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize(
     ("visible", "authorized", "expected", "error", "checks"),
     [
@@ -79,7 +79,7 @@ def test_checks_access_before_version_and_write(
     assert item.name == ("updated" if error is None else "original")
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_missing_and_hidden_have_the_same_exception() -> None:
     item = VersionedItem.objects.create(name="hidden")
 
@@ -189,22 +189,14 @@ def test_second_writer_waits_for_lock_and_compares_the_committed_version() -> No
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.skipif(connection.vendor != "mysql", reason="Requires a real MySQL transaction")
-def test_existing_mysql_transaction_requires_read_committed(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_command_owns_an_outermost_transaction() -> None:
     item = VersionedItem.objects.create(name="original")
-    connection.close()
-
-    with monkeypatch.context() as config:
-        config.setitem(connection.settings_dict["OPTIONS"], "isolation_level", "repeatable read")
-        try:
-            with transaction.atomic(), pytest.raises(TransactionManagementError, match="READ COMMITTED"):
-                run_versioned(
-                    VersionedItem.objects.all(),
-                    item.pk,
-                    expected_version=1,
-                    authorize=lambda row: True,
-                    get_version=lambda row: row.version,
-                    perform=lambda row, using: row,
-                )
-        finally:
-            connection.close()
+    with transaction.atomic(), pytest.raises(TransactionManagementError, match="must start its own transaction"):
+        run_versioned(
+            VersionedItem.objects.all(),
+            item.pk,
+            expected_version=1,
+            authorize=lambda row: True,
+            get_version=lambda row: row.version,
+            perform=lambda row, using: row,
+        )
