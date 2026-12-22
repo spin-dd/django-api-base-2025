@@ -5,12 +5,19 @@ from time import monotonic, sleep
 
 from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
+from django.db.transaction import TransactionManagementError
+from django.test import override_settings
 
 import pytest
 
 from apibase.commands import run_versioned
 from apibase.preconditions import EntityVersionConflict, parse_if_match
 from tests.models import VersionedItem
+
+
+class DefaultWriteRouter:
+    def db_for_write(self, model: type[VersionedItem], **hints: object) -> str:
+        return "default"
 
 
 @pytest.mark.django_db
@@ -43,10 +50,10 @@ def test_checks_access_before_version_and_write(
         calls.append("version")
         return row.version
 
-    def perform(row: VersionedItem) -> str:
+    def perform(row: VersionedItem, using: str) -> str:
         calls.append("write")
         row.name = "updated"
-        row.save(update_fields=["name"])
+        row.save(using=using, update_fields=["name"])
         return row.name
 
     def update() -> str:
@@ -77,7 +84,10 @@ def test_missing_and_hidden_have_the_same_exception() -> None:
     item = VersionedItem.objects.create(name="hidden")
 
     def unreachable(row: VersionedItem) -> int:
-        pytest.fail(f"Read version or wrote row {row.pk} without access")
+        pytest.fail(f"Read version of row {row.pk} without access")
+
+    def perform(row: VersionedItem, using: str) -> None:
+        pytest.fail(f"Updated row {row.pk} without access")
 
     errors = []
     for pk in (item.pk, item.pk + 1):
@@ -88,21 +98,22 @@ def test_missing_and_hidden_have_the_same_exception() -> None:
                 expected_version=parse_if_match("*"),
                 authorize=lambda row: True,
                 get_version=unreachable,
-                perform=unreachable,
+                perform=perform,
             )
         errors.append(failure.value.args)
     assert errors[0] == errors[1]
 
 
 @pytest.mark.django_db(transaction=True, databases=["default", "nested"])
+@override_settings(DATABASE_ROUTERS=[DefaultWriteRouter()])
 def test_callback_failure_rolls_back_on_the_selected_database() -> None:
     item = VersionedItem.objects.using("nested").create(name="original")
     VersionedItem.objects.create(pk=item.pk, name="other database")
 
-    def perform(row: VersionedItem) -> None:
+    def perform(row: VersionedItem, using: str) -> None:
         row.name = "partial write"
         row.version += 1
-        row.save(update_fields=["name", "version"])
+        row.save(using=using, update_fields=["name", "version"])
         raise ValueError("failed after writing")
 
     with pytest.raises(ValueError, match="failed after writing"):
@@ -147,7 +158,7 @@ def test_second_writer_waits_for_lock_and_compares_the_committed_version() -> No
     started: Queue[int] = Queue()
 
     def second_writer() -> None:
-        def perform(row: VersionedItem) -> None:
+        def perform(row: VersionedItem, using: str) -> None:
             pytest.fail(f"Updated row {row.pk} with a stale version")
 
         try:
@@ -175,3 +186,25 @@ def test_second_writer_waits_for_lock_and_compares_the_committed_version() -> No
     assert failure.value.actual == 2
     item.refresh_from_db()
     assert (item.name, item.version) == ("first write", 2)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.skipif(connection.vendor != "mysql", reason="Requires a real MySQL transaction")
+def test_existing_mysql_transaction_requires_read_committed(monkeypatch: pytest.MonkeyPatch) -> None:
+    item = VersionedItem.objects.create(name="original")
+    connection.close()
+
+    with monkeypatch.context() as config:
+        config.setitem(connection.settings_dict["OPTIONS"], "isolation_level", "repeatable read")
+        try:
+            with transaction.atomic(), pytest.raises(TransactionManagementError, match="READ COMMITTED"):
+                run_versioned(
+                    VersionedItem.objects.all(),
+                    item.pk,
+                    expected_version=1,
+                    authorize=lambda row: True,
+                    get_version=lambda row: row.version,
+                    perform=lambda row, using: row,
+                )
+        finally:
+            connection.close()
