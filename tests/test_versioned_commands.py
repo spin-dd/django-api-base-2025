@@ -119,9 +119,9 @@ def test_callback_failure_rolls_back_on_the_selected_database() -> None:
     assert VersionedItem.objects.get(pk=item.pk).name == "other database"
 
 
-def _mysql_connection_id() -> int:
+def _mysql_thread_id() -> int:
     with connection.cursor() as cursor:
-        cursor.execute("SELECT CONNECTION_ID()")
+        cursor.execute("SELECT PS_CURRENT_THREAD_ID()")
         return int(cursor.fetchone()[0])
 
 
@@ -130,7 +130,8 @@ def _wait_for_row_lock(blocking_id: int, requesting_id: int, finished: Callable[
         deadline = monotonic() + 5
         while monotonic() < deadline and not finished():
             cursor.execute(
-                "SELECT 1 FROM sys.innodb_lock_waits WHERE blocking_pid = %s AND waiting_pid = %s",
+                "SELECT 1 FROM performance_schema.data_lock_waits "
+                "WHERE BLOCKING_THREAD_ID = %s AND REQUESTING_THREAD_ID = %s",
                 (blocking_id, requesting_id),
             )
             if cursor.fetchone() is not None:
@@ -140,7 +141,7 @@ def _wait_for_row_lock(blocking_id: int, requesting_id: int, finished: Callable[
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.skipif(connection.vendor != "mysql", reason="Requires a MySQL row lock and sys.innodb_lock_waits")
+@pytest.mark.skipif(connection.vendor != "mysql", reason="Requires MySQL row locks and Performance Schema")
 def test_second_writer_waits_for_lock_and_compares_the_committed_version() -> None:
     item = VersionedItem.objects.create(name="original")
     started: Queue[int] = Queue()
@@ -150,7 +151,7 @@ def test_second_writer_waits_for_lock_and_compares_the_committed_version() -> No
             pytest.fail(f"Updated row {row.pk} with a stale version")
 
         try:
-            started.put(_mysql_connection_id())
+            started.put(_mysql_thread_id())
             run_versioned(
                 VersionedItem.objects.all(),
                 item.pk,
@@ -168,7 +169,7 @@ def test_second_writer_waits_for_lock_and_compares_the_committed_version() -> No
             item.version = 2
             item.save(update_fields=["name", "version"])
             future = pool.submit(second_writer)
-            assert _wait_for_row_lock(_mysql_connection_id(), started.get(timeout=5), future.done)
+            assert _wait_for_row_lock(_mysql_thread_id(), started.get(timeout=5), future.done)
         with pytest.raises(EntityVersionConflict) as failure:
             future.result(timeout=5)
     assert failure.value.actual == 2
