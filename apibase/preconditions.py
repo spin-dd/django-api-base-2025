@@ -31,6 +31,15 @@ class ExpectedVersion:
         return ", ".join(f'"{tag}"' for tag in sorted(self.tags))
 
 
+class EntityVersionConflict(Exception):
+    """An update precondition failed against the current version."""
+
+    def __init__(self, *, expected: int | ExpectedVersion, actual: int) -> None:
+        self.expected = expected
+        self.actual = actual
+        super().__init__("The expected version does not match the current version.")
+
+
 def version_matches(expected: int | ExpectedVersion, current: int) -> bool:
     """内部のバージョン（int）か `If-Match` のバージョン（ExpectedVersion）が現在のバージョンと合うか."""
     if isinstance(expected, ExpectedVersion):
