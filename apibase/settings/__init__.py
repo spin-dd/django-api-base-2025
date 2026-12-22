@@ -12,6 +12,7 @@ apibase_settings = Settings.create(
         ("DOMAIN", (False, None)),
         ("SCHEME", (False, "https")),
         ("STORAGE_PREFIX", (False, "storage")),
+        ("GRAPHQL_ALLOW_NULL_FILTER_ITEMS", (False, False)),
     ),
 )
 

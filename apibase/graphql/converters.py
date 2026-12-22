@@ -15,26 +15,34 @@ parent class), which makes them unusable from any GraphQL client because
 the schema rejects list literals at type-validation time.
 """
 
+from django.forms import Field
+
 import graphene
 from django_filters.fields import MultipleChoiceField
 from graphene_django.forms.converter import convert_form_field
 
 from apibase.fields import ListCharField, ListIntegerField, MonthRangeField
+from apibase.settings import apibase_settings
+
+
+def _filter_list(field: Field, scalar: type[graphene.Scalar]) -> graphene.List:
+    item_type = scalar if apibase_settings.GRAPHQL_ALLOW_NULL_FILTER_ITEMS else graphene.NonNull(scalar)
+    return graphene.List(item_type, required=field.required)
 
 
 @convert_form_field.register(MultipleChoiceField)
 def _convert_multiple_choice(field):
-    return graphene.List(graphene.NonNull(graphene.String), required=field.required)
+    return _filter_list(field, graphene.String)
 
 
 @convert_form_field.register(ListCharField)
 def _convert_list_char(field):
-    return graphene.List(graphene.NonNull(graphene.String), required=field.required)
+    return _filter_list(field, graphene.String)
 
 
 @convert_form_field.register(ListIntegerField)
 def _convert_list_integer(field):
-    return graphene.List(graphene.NonNull(graphene.Int), required=field.required)
+    return _filter_list(field, graphene.Int)
 
 
 @convert_form_field.register(MonthRangeField)
