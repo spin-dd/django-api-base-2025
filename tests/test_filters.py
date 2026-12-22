@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 
+from django.db.models import QuerySet
 from django.http import QueryDict
 
 import django_filters
@@ -19,7 +20,7 @@ from apibase.filters import (
     make_related_filterset,
     validate_method_filters,
 )
-from tests.models import Child, Parent
+from tests.models import Child, Parent, VendorTag
 
 pytestmark = pytest.mark.django_db
 
@@ -274,10 +275,19 @@ def test_clone_filter_fields_clones_every_filter_by_default():
     assert cloned["parent__name__contains"].field_name == "parent__name"
 
 
-def test_clone_filter_fields_keeps_declared_filters_before_generated_ones():
-    # The clone's order is the order the filters are applied in, so it follows the
-    # source's "declared, then generated" order rather than ``base_filters`` order
-    # (django-filter puts Meta-generated filters first there).
+@pytest.mark.parametrize("fields", [None, ["o"]])
+def test_clone_filter_fields_excludes_ordering_filters(fields: list[str] | None) -> None:
+    class TagFilter(BaseFilter):
+        o = django_filters.OrderingFilter(fields=("name",))
+
+        class Meta:
+            model = VendorTag
+            fields = ["name"]
+
+    assert "tags__o" not in clone_filter_fields(TagFilter, "tags", fields=fields)
+
+
+def test_clone_filter_fields_keeps_declared_keys_before_generated_keys():
     class _OrderProbeFilter(BaseFilter):
         zzz__contains = django_filters.CharFilter(field_name="name", lookup_expr="contains")
 
@@ -288,6 +298,29 @@ def test_clone_filter_fields_keeps_declared_filters_before_generated_ones():
     cloned = list(clone_filter_fields(_OrderProbeFilter, "parent"))
 
     assert cloned.index("parent__zzz__contains") < cloned.index("parent__name")
+
+
+def test_related_filterset_applies_model_filter_before_limiting_matches() -> None:
+    def filter_first(queryset: QuerySet[Child], _name: str, value: bool) -> QuerySet[Child]:
+        if not value:
+            return queryset
+        first_pk = queryset.order_by("pk").values_list("pk", flat=True).first()
+        return queryset.filter(pk=first_pk)
+
+    class ParentFilter(BaseFilter):
+        first = django_filters.BooleanFilter(method=filter_first)
+
+        class Meta:
+            model = Parent
+            fields = ["name"]
+
+    Child.objects.create(parent=Parent.objects.create(name="outside"), name="Outside")
+    target = Child.objects.create(parent=Parent.objects.create(name="target"), name="Inside")
+    related = make_related_filterset("ChildFilter", parent=ParentFilter)
+
+    filtered = related({"parent__name": "target", "parent__first": "true"}, queryset=Child.objects.all()).qs
+
+    assert list(filtered.values_list("pk", flat=True)) == [target.pk]
 
 
 def test_clone_filter_fields_fields_limits_the_cloned_set():

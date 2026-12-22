@@ -216,6 +216,10 @@ class ProductFilter(BaseFilter):
 
 ### clone_filter_fields
 
+django-filter の `OrderingFilter` は複製されません。関連先での並べ替えが必要な場合は、
+複製先のフィルタセットで条件を宣言します。多値の関連を参照する場合は集約や `Subquery` で
+一覧 1 件につき並べ替えの値を 1 つにします。
+
 既存のフィルタセットを関連フィールド用に複製:
 
 ```python

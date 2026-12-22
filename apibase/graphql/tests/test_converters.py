@@ -11,6 +11,8 @@ import os
 import subprocess
 import sys
 
+from django.test import override_settings
+
 import graphene
 from django_filters.fields import MultipleChoiceField
 from graphene_django.forms.converter import convert_form_field
@@ -82,3 +84,10 @@ def test_importing_apibase_without_configured_django_does_not_raise():
         f"stdout={result.stdout!r}\nstderr={result.stderr!r}"
     )
     assert apibase.__version__ in result.stdout
+
+
+@override_settings(APIBASE={"GRAPHQL_ALLOW_NULL_FILTER_ITEMS": True})
+def test_filter_lists_can_keep_nullable_items() -> None:
+    assert str(convert_form_field(ListIntegerField(required=False))) == "[Int]"
+    assert str(convert_form_field(ListCharField(required=True))) == "[String]"
+    assert str(convert_form_field(MultipleChoiceField(required=False))) == "[String]"

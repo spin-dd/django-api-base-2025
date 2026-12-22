@@ -96,6 +96,25 @@ REST で HTTP メソッドに応じて read/write を判定する場合は、`Is
 
 認証クラスの設定はユーザー付き Bearer を受け付けるビューに適用します。ユーザーなしのトークンを扱う連携 API は、その API の認証・権限クラスを指定します。本人のデータ取得や組織別の認可は、各アプリで resolver と Relay ノードの `get_queryset` に適用します。
 
+## エラー分類
+
+`apibase.graphql.errors.format_graphql_error()` は `errors[]` の要素を整形し、`path` と `locations` を保持します。既知の業務エラーは `graphql_problem()` で生成します。入力エラーには指定された `validation_type_uri` と項目別のエラーを設定します。想定外の例外には固定文と `about:blank` を設定し、元の例外と traceback をログに記録します。
+
+```python
+from apibase.graphql.errors import format_graphql_error
+from apibase.views import DRFAuthenticatedGraphQLView
+
+
+class ProjectGraphQLView(DRFAuthenticatedGraphQLView):
+    @staticmethod
+    def format_error(error: BaseException) -> dict[str, object]:
+        return format_graphql_error(error, validation_type_uri="/problems/validation-error")
+```
+
+- 業務例外やフレームワーク固有の例外を変換するには `map_error` を指定します。関数には受け取ったエラーと元の例外が渡ります。公開するエラーを `graphql_problem()` で生成して返すか、共通の分類を適用する場合は `None` を返します。
+- 入力位置の既定値は変数が `#/variables/<name>`、引数が `#/<name>` です。既存の API が別の位置を使用する場合は `input_pointer` に変換関数を指定します。
+- `trace_id` を指定すると、応答の `extensions.trace_id` と想定外の例外のログに同じ値を記録します。アプリケーションで固定文を翻訳する場合は `internal_error_detail` に翻訳済みの文を指定します。
+
 ## ミックスイン
 
 ### ModelTypeMixin

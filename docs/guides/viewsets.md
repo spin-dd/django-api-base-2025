@@ -193,6 +193,29 @@ class ProductViewSet(BaseModelViewSet):
     pagination_class = LargeResultsSetPagination
 ```
 
+## Problem Details
+
+`apibase.problems.problem_details()` は RFC 9457 のエラー本文を生成します。呼び出し元が HTTP ステータスと problem type の URI を指定し、型ごとに固定のタイトルがあれば渡します。`type_uri` を省略すると `about:blank` になります。
+
+```python
+from django.http import JsonResponse
+
+from apibase.problems import PROBLEM_MEDIA_TYPE, problem_details
+
+
+def version_conflict_response() -> JsonResponse:
+    status = 412
+    body = problem_details(
+        status=status,
+        type_uri="/problems/version-conflict",
+        title="更新の競合",
+        detail="最新のデータを取得してから更新してください。",
+    )
+    return JsonResponse(body, status=status, content_type=PROBLEM_MEDIA_TYPE)
+```
+
+`validation_errors()` は入れ子のフィールドエラーを `detail` と `pointer` の配列に変換します。`pointer` は RFC 6901 の URI fragment 形式です。変換済みの配列とトレース ID は `errors` と `trace_id` に指定できます。その他の項目は `extensions` に指定します。
+
 ## 次のステップ
 
 - [Serializer活用ガイド](serializers.md)

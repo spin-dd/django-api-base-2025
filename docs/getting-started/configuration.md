@@ -17,6 +17,7 @@ APIBASE = {
 | 設定名 | デフォルト値 | 説明 |
 |--------|-------------|------|
 | `STORAGE_PREFIX` | `'storage'` | ファイルダウンロードURLのプレフィックス |
+| `GRAPHQL_ALLOW_NULL_FILTER_ITEMS` | `False` | `True` にするとリスト型フィルタの要素を nullable として公開します。`[Int]` や `[String]` 型の変数を宣言する既存クエリを維持する場合に指定します。 |
 
 ## REST Framework設定
 
