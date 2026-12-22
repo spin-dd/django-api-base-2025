@@ -1,0 +1,98 @@
+"""DRF adapters for version-based If-Match preconditions."""
+
+from typing import Any
+from urllib.parse import quote
+
+from django.utils.translation import gettext, gettext_lazy
+
+from rest_framework import status
+from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import exception_handler
+
+from apibase.preconditions import EntityVersionConflict, ExpectedVersion, parse_if_match
+from apibase.problems import PROBLEM_MEDIA_TYPE, problem_details
+
+
+class PreconditionRequired(APIException):
+    """The request is missing the required If-Match header."""
+
+    status_code = status.HTTP_428_PRECONDITION_REQUIRED
+    default_detail = gettext_lazy("An If-Match header is required.")
+    default_code = "precondition_required"
+
+
+class InvalidIfMatch(ValidationError):
+    """The update precondition was supplied in an invalid form."""
+
+    def __init__(self, field: str, detail: str) -> None:
+        self.field = field
+        self.message = detail
+        super().__init__({field: detail})
+
+
+class PreconditionFailed(APIException):
+    """The requested version is stale or does not match."""
+
+    status_code = status.HTTP_412_PRECONDITION_FAILED
+    default_detail = gettext_lazy("The resource has changed. Reload it and try again.")
+    default_code = "entity_version_conflict"
+
+
+def expected_version(request: Request, *, field: str | None = None) -> ExpectedVersion:
+    """Read a required If-Match and optionally reject a named body field."""
+    header = request.headers.get("If-Match")
+    if header is None:
+        raise PreconditionRequired()
+    try:
+        expected = parse_if_match(header)
+    except ValueError as exc:
+        raise InvalidIfMatch("If-Match", gettext("If-Match has an invalid format.")) from exc
+    if field is not None and field in request.data:
+        raise InvalidIfMatch(field, gettext("Specify the version in the If-Match header."))
+    return expected
+
+
+def etag(version: int) -> str:
+    """Format a version as a strong entity tag."""
+    return f'"{version}"'
+
+
+def etag_header(version: int) -> dict[str, str]:
+    """Build the headers for a response containing one versioned resource."""
+    return {"ETag": etag(version)}
+
+
+def precondition_exception_response(
+    exc: Exception,
+    context: dict[str, Any],
+    *,
+    type_uri: str,
+    title: str | None = None,
+    trace_id: str | None = None,
+) -> Response | None:
+    """Render version precondition exceptions and defer others to the caller."""
+    if isinstance(exc, EntityVersionConflict):
+        exc = PreconditionFailed()
+    if not isinstance(exc, (PreconditionRequired, InvalidIfMatch, PreconditionFailed)):
+        return None
+    response = exception_handler(exc, context)
+    assert response is not None
+    if isinstance(exc, InvalidIfMatch):
+        field = quote(exc.field.replace("~", "~0").replace("/", "~1"), safe="")
+        detail = exc.message
+        errors = [{"detail": detail, "pointer": f"#/{field}"}]
+    else:
+        detail = str(exc.detail)
+        errors = None
+    response.data = problem_details(
+        status=response.status_code,
+        detail=detail,
+        type_uri=type_uri,
+        title=title,
+        errors=errors,
+        trace_id=trace_id,
+    )
+    response.content_type = PROBLEM_MEDIA_TYPE
+    return response
