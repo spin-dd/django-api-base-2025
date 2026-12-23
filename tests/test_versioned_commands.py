@@ -280,3 +280,13 @@ def test_lock_requires_a_transaction_on_the_selected_database() -> None:
             authorize=lambda row: True,
             get_version=lambda row: row.version,
         )
+    with transaction.atomic(using="nested"):
+        row = lock_versioned(
+            VersionedItem.objects.using("nested"),
+            item.pk,
+            expected_version=1,
+            authorize=lambda row: True,
+            get_version=lambda row: row.version,
+        )
+    assert row == item
+    assert row._state.db == "nested"
