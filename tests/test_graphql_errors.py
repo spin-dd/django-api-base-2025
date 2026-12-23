@@ -142,6 +142,21 @@ def test_applies_consumer_mapping_to_the_original_exception() -> None:
     }
 
 
+def test_logs_the_schema_field_name_instead_of_the_client_alias(caplog: pytest.LogCaptureFixture) -> None:
+    def resolve(root: object, info: GraphQLResolveInfo) -> NoReturn:
+        raise RuntimeError("Unexpected resolver failure")
+
+    schema = GraphQLSchema(query=GraphQLObjectType("Query", {"result": GraphQLField(GraphQLString, resolve=resolve)}))
+    result = graphql_sync(schema, "{ client_alias: result }")
+    assert result.errors and len(result.errors) == 1
+
+    formatted = format_graphql_error(result.errors[0], validation_type_uri=VALIDATION_URI)
+
+    assert formatted["path"] == ["client_alias"]
+    record = next(record for record in caplog.records if record.levelno == logging.ERROR)
+    assert vars(record)["graphql_field"] == "result"
+
+
 def test_masks_cyclic_error_chain_even_with_a_problem_type(caplog: pytest.LogCaptureFixture) -> None:
     error = graphql_problem("Unexpected GraphQL error", type_uri=CONFLICT_URI)
     error.original_error = error

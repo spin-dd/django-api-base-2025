@@ -2,6 +2,12 @@
 
 apibaseの変更履歴です。
 
+## v0.4.17 (2026-12-23)
+
+### Added
+
+- `apibase.graphql.errors.format_graphql_error()` は、想定外の例外のログに失敗した項目のスキーマ上の名前を `graphql_field` として記録する。
+
 ## v0.4.16 (2026-12-23)
 
 ### Added
