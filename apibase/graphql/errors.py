@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 
 from graphql import GraphQLError
-from graphql.language import ValueNode
+from graphql.language import FieldNode, ValueNode
 
 from apibase.problems import ABOUT_BLANK, pointer
 
@@ -55,6 +55,8 @@ def format_graphql_error(
     error and the original cause. An input pointer callback receives the error
     and the inferred path; return None to omit the pointer. Streaming adapters
     can set execution_started to mask unlocated failures after execution begins.
+    The log record of an unexpected error carries the schema field name in
+    graphql_field; the path is not logged because aliases are client input.
     """
     cause, cyclic = _original_error(error)
     public_error = None
@@ -75,10 +77,11 @@ def format_graphql_error(
                     item["pointer"] = location
                 public_error = graphql_problem(error.message, type_uri=validation_type_uri, errors=[item])
     if public_error is None:
+        log_fields = {"graphql_field": _schema_field_name(error), "trace_id": trace_id}
         (logger or _logger).error(
             "Unexpected GraphQL error",
             exc_info=(type(cause), cause, cause.__traceback__),
-            extra={"trace_id": trace_id} if trace_id is not None else None,
+            extra={key: value for key, value in log_fields.items() if value is not None},
         )
         public_error = graphql_problem(internal_error_detail, type_uri=ABOUT_BLANK)
 
@@ -88,6 +91,11 @@ def format_graphql_error(
         extensions["trace_id"] = trace_id
     formatted.update(message=public_error.message, extensions=extensions)
     return formatted
+
+
+def _schema_field_name(error: BaseException) -> str | None:
+    nodes = (error.nodes or ()) if isinstance(error, GraphQLError) else ()
+    return next((node.name.value for node in nodes if isinstance(node, FieldNode)), None)
 
 
 def _original_error(error: BaseException) -> tuple[BaseException, bool]:
