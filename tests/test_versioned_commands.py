@@ -10,7 +10,7 @@ from django.test import override_settings
 
 import pytest
 
-from apibase.commands import run_versioned
+from apibase.commands import lock_versioned, run_versioned
 from apibase.preconditions import EntityVersionConflict, parse_if_match
 from tests.models import VersionedItem
 
@@ -151,26 +151,44 @@ def _wait_for_row_lock(blocking_id: int, requesting_id: int, finished: Callable[
     return False
 
 
+def _run_with_stale_version(pk: int) -> None:
+    def perform(row: VersionedItem, using: str) -> None:
+        pytest.fail(f"Updated row {row.pk} with a stale version")
+
+    run_versioned(
+        VersionedItem.objects.all(),
+        pk,
+        expected_version=1,
+        authorize=lambda row: True,
+        get_version=lambda row: row.version,
+        perform=perform,
+    )
+
+
+def _lock_with_stale_version(pk: int) -> None:
+    with transaction.atomic():
+        lock_versioned(
+            VersionedItem.objects.all(),
+            pk,
+            expected_version=1,
+            authorize=lambda row: True,
+            get_version=lambda row: row.version,
+        )
+
+
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.skipif(connection.vendor != "mysql", reason="Requires MySQL row locks and Performance Schema")
-def test_second_writer_waits_for_lock_and_compares_the_committed_version() -> None:
+@pytest.mark.parametrize("second_write", [_run_with_stale_version, _lock_with_stale_version])
+def test_second_writer_waits_for_lock_and_compares_the_committed_version(
+    second_write: Callable[[int], None],
+) -> None:
     item = VersionedItem.objects.create(name="original")
     started: Queue[int] = Queue()
 
     def second_writer() -> None:
-        def perform(row: VersionedItem, using: str) -> None:
-            pytest.fail(f"Updated row {row.pk} with a stale version")
-
         try:
             started.put(_mysql_thread_id())
-            run_versioned(
-                VersionedItem.objects.all(),
-                item.pk,
-                expected_version=1,
-                authorize=lambda row: True,
-                get_version=lambda row: row.version,
-                perform=perform,
-            )
+            second_write(item.pk)
         finally:
             connection.close()
 
@@ -199,4 +217,66 @@ def test_command_owns_an_outermost_transaction() -> None:
             authorize=lambda row: True,
             get_version=lambda row: row.version,
             perform=lambda row, using: row,
+        )
+
+
+class EditLocked(Exception):
+    pass
+
+
+@pytest.mark.django_db
+def test_lock_returns_the_row_inside_the_callers_transaction() -> None:
+    item = VersionedItem.objects.create(name="original", version=2)
+    row = lock_versioned(
+        VersionedItem.objects.all(),
+        item.pk,
+        expected_version=parse_if_match('"2"'),
+        authorize=lambda row: True,
+        get_version=lambda row: row.version,
+    )
+    assert row == item
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("visible", "authorization", "error"),
+    [
+        (False, True, VersionedItem.DoesNotExist),
+        (True, False, PermissionDenied),
+        (True, EditLocked(), EditLocked),
+        (True, True, EntityVersionConflict),
+    ],
+)
+def test_lock_checks_scope_and_authorization_before_version(
+    visible: bool, authorization: bool | Exception, error: type[Exception]
+) -> None:
+    item = VersionedItem.objects.create(name="original", version=2)
+
+    def authorize(row: VersionedItem) -> bool:
+        if isinstance(authorization, Exception):
+            raise authorization
+        return authorization
+
+    with pytest.raises(error) as failure:
+        lock_versioned(
+            VersionedItem.objects.all() if visible else VersionedItem.objects.none(),
+            item.pk,
+            expected_version=1,
+            authorize=authorize,
+            get_version=lambda row: row.version,
+        )
+    if isinstance(failure.value, EntityVersionConflict):
+        assert (failure.value.expected, failure.value.actual) == (1, 2)
+
+
+@pytest.mark.django_db(transaction=True, databases=["default", "nested"])
+def test_lock_requires_a_transaction_on_the_selected_database() -> None:
+    item = VersionedItem.objects.using("nested").create(name="original")
+    with transaction.atomic(using="default"), pytest.raises(TransactionManagementError, match="open transaction"):
+        lock_versioned(
+            VersionedItem.objects.using("nested"),
+            item.pk,
+            expected_version=1,
+            authorize=lambda row: True,
+            get_version=lambda row: row.version,
         )

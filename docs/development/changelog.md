@@ -4,6 +4,10 @@ apibaseの変更履歴です。
 
 ## Unreleased
 
+### Added
+
+- `apibase.commands.lock_versioned` を追加する。呼び出し元のトランザクションの中で、行ロック、閲覧範囲、更新権限、バージョンの照合を順に実行し、ロックした行を返す。
+
 ### Removed
 
 - `clone_filter_fields()` は django-filter の `OrderingFilter` を複製対象から除外する。複製した並べ替え引数は GraphQL スキーマから除外される。関連先の列で並べ替える場合は複製先のフィルタセットで宣言する。
