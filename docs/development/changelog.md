@@ -7,6 +7,7 @@ apibaseの変更履歴です。
 ### Added
 
 - `apibase.commands.lock_versioned` を追加する。呼び出し元のトランザクションの中で、行ロック、閲覧範囲、更新権限、バージョンの照合を順に実行し、ロックした行を返す。
+- `apibase.graphql.errors.format_graphql_error()` は、想定外の例外のログに失敗した項目のスキーマ上の名前を `graphql_field` として記録する。
 
 ### Removed
 

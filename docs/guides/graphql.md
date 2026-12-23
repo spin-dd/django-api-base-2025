@@ -114,6 +114,7 @@ class ProjectGraphQLView(DRFAuthenticatedGraphQLView):
 - 業務例外やフレームワーク固有の例外を変換するには `map_error` を指定します。関数には受け取ったエラーと元の例外が渡ります。公開するエラーを `graphql_problem()` で生成して返すか、共通の分類を適用する場合は `None` を返します。
 - 入力位置の既定値は変数が `#/variables/<name>`、引数が `#/<name>` です。既存の API が別の位置を使用する場合は `input_pointer` に変換関数を指定します。
 - `trace_id` を指定すると、応答の `extensions.trace_id` と想定外の例外のログに同じ値を記録します。アプリケーションで固定文を翻訳する場合は `internal_error_detail` に翻訳済みの文を指定します。
+- 想定外の例外のログには、失敗した項目のスキーマ上の名前を `graphql_field` に記録します。項目の外で発生した例外では省略します。クライアントが指定したエイリアスは記録しません。
 
 ## ミックスイン
 
