@@ -2,15 +2,33 @@
 
 apibaseの変更履歴です。
 
-## Unreleased
+## v0.4.16 (2026-12-23)
 
 ### Added
 
 - `apibase.commands.lock_versioned` を追加する。呼び出し元のトランザクションの中で、行ロック、閲覧範囲、更新権限、バージョンの照合を順に実行し、ロックした行を返す。
 
+## v0.4.15 (2026-12-22)
+
+### Added
+
+- `apibase.problems` に RFC 9457 の Problem Details の本文生成を追加する。GraphQL の入力エラー・既知のエラー・想定外の例外の分類も共通化する。
+- `apibase.commands.run_versioned()` を追加する。レコードをロックしてバージョンを照合し、更新を同じトランザクションで実行する。更新先の DB ですでにトランザクションが開始されている場合は例外を送出する。
+- `apibase.drf_preconditions` に ETag の生成と、If-Match の欠落・不正・不一致を 428・400・412 の Problem Details で返す処理を追加する。
+
+### Fixed
+
+- WebSocket の GraphQL API で同期リゾルバーをスレッドで実行し、Django ORM を参照できるようにする。
+
 ### Removed
 
 - `clone_filter_fields()` は django-filter の `OrderingFilter` を複製対象から除外する。複製した並べ替え引数は GraphQL スキーマから除外される。関連先の列で並べ替える場合は複製先のフィルタセットで宣言する。
+
+## v0.4.14 (2026-12-22)
+
+### Fixed
+
+- GraphQL のリスト型フィルターで `APIBASE["GRAPHQL_ALLOW_NULL_FILTER_ITEMS"] = True` を指定すると、既存の `[Int]` や `[String]` 型の変数を引き続き使用できる。
 
 ## v0.4.13 (2026-12-22)
 

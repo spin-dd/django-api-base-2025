@@ -217,7 +217,7 @@ class ProductViewSet(BaseModelViewSet):
 
 閲覧範囲の QuerySet と更新権限の関数は呼び出し元で指定します。QuerySet にデータベースの指定がある場合はその接続を利用し、省略時はモデルの書き込み先を利用します。command はその接続でトランザクションを開始します。選択した接続に既存トランザクションがある場合は `TransactionManagementError` を送出します。更新と同じトランザクションに含める処理は `perform` に含めます。
 
-再送記録や応答の生成を更新と同じトランザクションに含める場合は、`apibase.commands.lock_versioned(visible_rows, pk, expected_version=..., authorize=..., get_version=...)` を、`visible_rows` と同じ接続で開始した `transaction.atomic(using=...)` の中で呼び出します。上の手順 1〜3 を実行し、ロックした行を返します。書き込みとコミットは呼び出し元が管理します。選択した接続にトランザクションがない場合は `TransactionManagementError` を送出します。`authorize` が独自の例外を送出すると、バージョンの照合より先に呼び出し元へ伝わります。
+再送記録や応答の生成を更新と同じトランザクションに含める場合は、`apibase.commands.lock_versioned(visible_rows, pk, expected_version=..., authorize=..., get_version=...)` を、`visible_rows` に指定した接続（省略時はモデルの書き込み先）で開始した `transaction.atomic(using=...)` の中で呼び出します。上の手順 1〜3 を実行し、ロックした行を返します。書き込みとコミットは呼び出し元が管理します。選択した接続にトランザクションがない場合は `TransactionManagementError` を送出します。`authorize` が独自の例外を送出すると、バージョンの照合より先に呼び出し元へ伝わります。
 
 MySQL の REPEATABLE READ では、同じトランザクションで先に実行した SELECT のスナップショットを閲覧範囲の確認にも利用します。`lock_versioned` を最初の読み取りにするか、READ COMMITTED で実行してください。
 
