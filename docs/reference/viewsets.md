@@ -217,4 +217,8 @@ class ProductViewSet(BaseModelViewSet):
 
 閲覧範囲の QuerySet と更新権限の関数は呼び出し元で指定します。QuerySet にデータベースの指定がある場合はその接続を利用し、省略時はモデルの書き込み先を利用します。command はその接続でトランザクションを開始します。選択した接続に既存トランザクションがある場合は `TransactionManagementError` を送出します。更新と同じトランザクションに含める処理は `perform` に含めます。
 
+再送記録や応答の生成を更新と同じトランザクションに含める場合は、`apibase.commands.lock_versioned(visible_rows, pk, expected_version=..., authorize=..., get_version=...)` を、`visible_rows` と同じ接続で開始した `transaction.atomic(using=...)` の中で呼び出します。上の手順 1〜3 を実行し、ロックした行を返します。書き込みとコミットは呼び出し元が管理します。選択した接続にトランザクションがない場合は `TransactionManagementError` を送出します。`authorize` が独自の例外を送出すると、バージョンの照合より先に呼び出し元へ伝わります。
+
+MySQL の REPEATABLE READ では、同じトランザクションで先に実行した SELECT のスナップショットを閲覧範囲の確認にも利用します。`lock_versioned` を最初の読み取りにするか、READ COMMITTED で実行してください。
+
 例外ハンドラーでは `precondition_exception_response(exc, context, type_uri=..., title=...)` を利用できます。関数はバージョン不一致を 412 に変換し、412・428・400 の更新条件エラーを返します。HTML・CSV では選択された renderer を利用します。PDF・TSV などの renderer が選択された場合もエラーは `application/problem+json` で返します。各 API の契約に従って `type_uri`、`title`、必要に応じて `detail` を指定します。関数が `None` を返す例外は、既存の例外ハンドラーで処理します。
