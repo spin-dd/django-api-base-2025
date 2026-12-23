@@ -196,7 +196,7 @@ requires-dist = [
     { name = "channels-redis", specifier = ">=4.3.0" },
     { name = "daphne", specifier = ">=4.2.1" },
     { name = "django", specifier = ">=5.2,<5.3" },
-    { name = "django-channels-graphql-ws", git = "https://github.com/shiftone-ai/DjangoChannelsGraphqlWs?rev=6a0e0e5cf33fecb3c013a3901da18351237b4f68" },
+    { name = "django-channels-graphql-ws", git = "https://github.com/shiftone-ai/DjangoChannelsGraphqlWs?rev=54007a370c55e531618ddf9165134826d0a87513" },
     { name = "django-filter", specifier = ">=25.1" },
     { name = "django-oauth-toolkit", marker = "extra == 'oauth2'", specifier = ">=3.4.1,<4" },
     { name = "django-storages", extras = ["s3"], marker = "extra == 's3'", specifier = ">=1.14.6" },
@@ -662,7 +662,7 @@ wheels = [
 [[package]]
 name = "django-channels-graphql-ws"
 version = "1.0.0rc7"
-source = { git = "https://github.com/shiftone-ai/DjangoChannelsGraphqlWs?rev=6a0e0e5cf33fecb3c013a3901da18351237b4f68#6a0e0e5cf33fecb3c013a3901da18351237b4f68" }
+source = { git = "https://github.com/shiftone-ai/DjangoChannelsGraphqlWs?rev=54007a370c55e531618ddf9165134826d0a87513#54007a370c55e531618ddf9165134826d0a87513" }
 dependencies = [
     { name = "aiohttp" },
     { name = "asgiref" },
