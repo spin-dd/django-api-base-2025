@@ -34,7 +34,9 @@ def lock_versioned(
 
     Under REPEATABLE READ, a plain SELECT earlier in the transaction fixes the
     snapshot used by the visibility query. Call this function before any other
-    read there, or run the transaction under READ COMMITTED.
+    read there, or run the transaction under READ COMMITTED. If building the
+    visibility queryset itself runs queries, pass an unfiltered queryset and
+    check visibility inside `authorize` instead.
     """
     model = visible_rows.model
     database = visible_rows.select_for_update().db
